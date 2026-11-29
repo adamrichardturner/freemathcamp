@@ -54,7 +54,7 @@ describe("emails", () => {
     expect(mail.html).toContain("Equivalent Fractions");
     expect(mail.text).toContain("84 problems solved");
     expect(mail.headers).toMatchObject({ "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
-    expect(mail.html).toContain("Unsubscribe from reminders");
+    expect(mail.html).toContain("Unsubscribe from all optional emails");
   });
 
   it("links the first-lesson nudge straight to the lesson", () => {

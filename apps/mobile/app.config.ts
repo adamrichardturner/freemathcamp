@@ -1,8 +1,7 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
-// The floor for the app version; scripts/resolve-version.mjs raises it past the
-// App Store's before each release build.
-import { version } from "./version.json";
+// The App Store version. Changesets bumps it in package.json when a pull request merges.
+import { version } from "./package.json";
 
 /**
  * FreeMathCamp for iOS. Values that differ per machine or per release come from

@@ -213,6 +213,11 @@ const LOOKS: Record<string, { art: Art; eyebrow: string; cta: string }> = {
   reminder_start: { art: "start", eyebrow: "Your first lesson", cta: "Start your first lesson" },
   reminder_inactive: { art: "comeback", eyebrow: "Welcome back", cta: "Pick up where you left off" },
   weekly_summary: { art: "week", eyebrow: "Weekly summary", cta: "See your progress" },
+  // Only emailed to learners who asked for these in their notification settings.
+  unit_mastered: { art: "week", eyebrow: "Milestone", cta: "See your progress" },
+  course_milestone: { art: "week", eyebrow: "Milestone", cta: "See your progress" },
+  problems_milestone: { art: "week", eyebrow: "Milestone", cta: "See your progress" },
+  league_result: { art: "week", eyebrow: "League result", cta: "See your league" },
 };
 
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
@@ -268,7 +273,8 @@ const extras = (kind: string, data: Record<string, unknown>, at: Date, timeZone:
 
 /**
  * The email copy of a notification. Security notices explain why they can't be
- * switched off; reminders carry an unsubscribe link (and List-Unsubscribe headers).
+ * switched off; everything else carries an unsubscribe link (and List-Unsubscribe
+ * headers) and names the setting that sent it.
  */
 export const notificationEmail = ({
   name,
@@ -280,6 +286,7 @@ export const notificationEmail = ({
   timeZone = "UTC",
   link: href,
   reminder,
+  topic,
   unsubscribe,
   oneClickUnsubscribe,
   settings,
@@ -295,8 +302,10 @@ export const notificationEmail = ({
   /** The learner's time zone, for times shown in the email. */
   timeZone?: string;
   link: string;
-  /** Reminders can be unsubscribed from; everything else is a security notice. */
+  /** Optional emails (reminders, summaries, milestones) can be unsubscribed from; everything else is a security notice. */
   reminder: boolean;
+  /** The setting that sent an optional email, e.g. "weekly summary". */
+  topic?: string;
   /** A page asking to confirm (safe from link scanners). */
   unsubscribe?: string | undefined;
   /** RFC 8058 one-click endpoint that mail apps POST to. */
@@ -308,9 +317,9 @@ export const notificationEmail = ({
   const look = LOOKS[kind] ?? (reminder ? { art: "start" as const, eyebrow: "Reminder", cta: "Continue learning" } : { art: "security" as const, eyebrow: "Account notice", cta: "Review your account" });
   const extra = extras(kind, data, createdAt, timeZone);
   const reason = reminder
-    ? "You're receiving this because reminder emails are switched on for your account."
+    ? `You're receiving this because ${topic ?? "reminder"} emails are switched on for your account.`
     : "This is a security notice about your FreeMathCamp account, so we always send it.";
-  const links = [...(unsubscribe ? [{ label: "Unsubscribe from reminders", href: unsubscribe }] : []), { label: "Notification settings", href: settings }];
+  const links = [...(unsubscribe ? [{ label: "Unsubscribe from all optional emails", href: unsubscribe }] : []), { label: "Notification settings", href: settings }];
   const forgot = `${origin}/forgot-password`;
   const securityNote = reminder || kind === "progress_reset" ? undefined : `Something not right? ${link(forgot, "Reset your password", C.primary)} and we'll sign out every device.`;
   return {

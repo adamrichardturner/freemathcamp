@@ -1,0 +1,38 @@
+name: Changeset
+
+# Every pull request that changes an app or the curriculum package carries a changeset:
+# the packages it ships in, the size of the version bump, and the changelog line.
+# See .changeset/README.md.
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changeset-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Changesets compares the branch with main, so it needs both histories.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      # Only the repository root, which is where Changesets lives.
+      - run: pnpm install --frozen-lockfile --filter freemathcamp
+      - name: Check the pull request has a changeset
+        run: |
+          if ! pnpm changeset status --since=origin/main; then
+            echo "::error::This pull request changes a package and has no changeset. Run 'pnpm changeset' and commit the file it writes (see .changeset/README.md)."
+            exit 1
+          fi

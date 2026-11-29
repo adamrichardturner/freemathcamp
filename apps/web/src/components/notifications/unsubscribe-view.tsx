@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 
 /**
- * Landing page for "Unsubscribe" in reminder emails. It asks for a click rather
+ * Landing page for "Unsubscribe" in optional emails (reminders, summaries, milestones). It asks for a click rather
  * than acting on page load, so link scanners in mail systems can't unsubscribe anyone.
  */
 export function UnsubscribeView() {
@@ -23,11 +23,11 @@ export function UnsubscribeView() {
       <div className="mt-10 grid size-16 place-items-center rounded-2xl bg-card shadow-sm">
         {done ? <CircleCheck className="size-9 text-success" /> : <MailX className="size-8 text-muted-foreground" />}
       </div>
-      <h1 className="mt-6 font-display text-4xl">{done ? "You're unsubscribed" : "Stop reminder emails?"}</h1>
+      <h1 className="mt-6 font-display text-4xl">{done ? "You're unsubscribed" : "Stop optional emails?"}</h1>
       <p className="mt-2 text-muted-foreground">
         {done
-          ? "We won't email you practice reminders or weekly summaries. Security notices about your account still come through."
-          : "You'll stop getting practice reminders and weekly summaries by email. In-app reminders and security notices aren't affected."}
+          ? "We won't email you reminders, weekly summaries or anything else optional. Security notices about your account still come through."
+          : "You'll stop getting reminders, weekly summaries and every other optional email. Notifications in the app and security notices aren't affected. To stop just one kind, use your notification settings instead."}
       </p>
       {unsubscribe.isError && (
         <p className="mt-3 text-sm text-danger">{unsubscribe.error instanceof ApiError ? unsubscribe.error.message : "Something went wrong. Please try again."}</p>

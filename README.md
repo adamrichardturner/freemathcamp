@@ -175,6 +175,24 @@ The browser only talks to `freemathcamp.app`. Next.js forwards `/api/*` to the A
 
 DNS for `freemathcamp.app` is on Cloudflare, with every record set to DNS-only: `api` points at the VPS, and the apex and `www` point at Vercel.
 
+## Versions and changelogs
+
+Each app and the curriculum package has its own version and its own changelog:
+
+| Package | Version in | Changelog |
+| --- | --- | --- |
+| Website (`@fmc/web`) | `apps/web/package.json` | [apps/web/CHANGELOG.md](apps/web/CHANGELOG.md) |
+| iOS app (`@fmc/mobile`) | `apps/mobile/package.json`, which is also the App Store version | [apps/mobile/CHANGELOG.md](apps/mobile/CHANGELOG.md) |
+| API (`@fmc/api`) | `apps/api/package.json` | [apps/api/CHANGELOG.md](apps/api/CHANGELOG.md) |
+| Curriculum (`@fmc/curriculum`) | `packages/curriculum/package.json` | [packages/curriculum/CHANGELOG.md](packages/curriculum/CHANGELOG.md) |
+
+[Changesets](https://github.com/changesets/changesets) keeps them up to date:
+
+1. A pull request adds a file under `.changeset/` naming the packages it changes, a patch, minor or major bump for each, and a line for the changelog. Run `pnpm changeset` to write one. The `Changeset` check fails a pull request that changes a package without one.
+2. When the pull request merges, `.github/workflows/release.yml` bumps the versions, adds the line to each changelog with a link to the pull request, commits that to `main` as "Version packages", and tags each new version (for example `@fmc/mobile@1.1.0`).
+
+The TestFlight build that the same merge starts applies the bump before building, so the binary carries the new version. `.changeset/README.md` explains how to choose the bump.
+
 ## Scripts
 
 Run these from the repository root.
@@ -199,6 +217,7 @@ Run these from the repository root.
 | `pnpm dev:docker` / `pnpm dev:docker:down` | Postgres plus a hot-reloading API in Docker. Ctrl+C stops the stack; `down` removes the containers and keeps the data |
 | `pnpm docker:prod` | Build and start the production stack, using `.env.production` |
 | `pnpm docker:prod:logs` / `pnpm docker:prod:down` | Follow API logs, or stop the production stack |
+| `pnpm changeset` | Describe a change for the changelog and choose its version bump |
 | `pnpm clean` | Remove build output |
 
 ## Security

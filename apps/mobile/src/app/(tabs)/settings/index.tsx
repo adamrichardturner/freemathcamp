@@ -2,16 +2,18 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Application from "expo-application";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Alert, Appearance, Linking, Platform, Share, Switch, View, useColorScheme } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, Appearance, Platform, Share, View, useColorScheme } from "react-native";
 import { MODE_META, useSetLearningMode } from "@/components/learning-mode";
+import { NotificationSettings } from "@/components/notification-settings";
+import { Group, ToggleRow } from "@/components/settings-ui";
 import { Segmented } from "@/components/segmented";
-import { Button, Card, Field, Icon, IconChip, Input, Row, Screen, Separator, Text, type SymbolName } from "@/components/ui";
+import { Button, Field, Icon, IconChip, Input, Row, Screen, Separator, Text } from "@/components/ui";
 import { UsernameField, useUsernameCheck } from "@/components/username-field";
 import { saveAppearance, type AppearancePref } from "@/lib/appearance";
 import { ApiError, WEB_URL, api, session, type User } from "@/lib/api";
 import { COURSE_ID } from "@/lib/course";
-import { forgetPush, pushPermission, registerPush, unregisterPush } from "@/lib/push";
+import { forgetPush } from "@/lib/push";
 import { keys, switchUser, useAccountSettings, useApplyUser, useInvalidateLearner, useLeagueOptIn, usePreferences, useSession, useSignOut } from "@/lib/queries";
 import { loadAppearance } from "@/lib/appearance";
 import { alpha, useTheme } from "@/lib/theme";
@@ -31,36 +33,13 @@ export default function Settings() {
       <Profile user={user} />
       <Course user={user} />
       <AppearanceGroup />
-      <Notifications user={user} />
+      <NotificationSettings user={user} />
       <Leagues user={user} />
       <Security user={user} linked={settings.data?.security.linkedProviders ?? []} otherSessions={settings.data?.security.otherSessions ?? 0} />
       <Data user={user} />
       <About />
     </Screen>
   );
-}
-
-function Group({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
-  return (
-    <View style={{ gap: 6 }}>
-      {title && (
-        <Text variant="label" muted style={{ paddingHorizontal: 16 }}>
-          {title}
-        </Text>
-      )}
-      <Card>{children}</Card>
-      {footer && (
-        <Text variant="caption" muted style={{ paddingHorizontal: 16 }}>
-          {footer}
-        </Text>
-      )}
-    </View>
-  );
-}
-
-function ToggleRow({ icon, title, subtitle, value, onChange, disabled }: { icon: SymbolName; title: string; subtitle?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  const { c } = useTheme();
-  return <Row leading={<IconChip name={icon} size={30} />} title={title} subtitle={subtitle} right={<Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: c.primary }} />} />;
 }
 
 function Profile({ user }: { user: User }) {
@@ -180,42 +159,6 @@ function AppearanceGroup() {
           ]}
         />
       </View>
-    </Group>
-  );
-}
-
-function Notifications({ user }: { user: User }) {
-  const prefs = usePreferences();
-  const [push, setPush] = useState<boolean | null>(null);
-  useEffect(() => void pushPermission().then((s) => setPush(s === "granted")), []);
-  const value = (k: "reminders" | "progress" | "emailReminders") => {
-    const key = { reminders: "notifyReminders", progress: "notifyProgress", emailReminders: "notifyEmailReminders" }[k] as "notifyReminders" | "notifyProgress" | "notifyEmailReminders";
-    return prefs.isPending && prefs.variables?.[key] !== undefined ? !!prefs.variables[key] : user.notifications[k];
-  };
-  const togglePush = async (on: boolean) => {
-    if (on) {
-      const ok = await registerPush({ ask: true }).catch(() => false);
-      if (!ok) {
-        Alert.alert("Notifications are off", "Turn on notifications for FreeMathCamp in iOS Settings to get reminders and milestones.", [
-          { text: "Not now", style: "cancel" },
-          { text: "Open Settings", onPress: () => void Linking.openSettings() },
-        ]);
-      }
-      setPush(ok);
-    } else {
-      await unregisterPush().catch(() => {});
-      setPush(false);
-    }
-  };
-  return (
-    <Group title="Notifications" footer="Account and security notices are always sent. Reminders arrive at most once a day, between 9am and 8pm your time.">
-      <ToggleRow icon="bell.badge.fill" title={`Push on this ${DEVICE}`} value={!!push} onChange={(on) => void togglePush(on)} disabled={push === null} />
-      <Separator inset={58} />
-      <ToggleRow icon="star.fill" title="Progress and milestones" subtitle="Lessons mastered, streaks, daily goal" value={value("progress")} onChange={(on) => prefs.mutate({ notifyProgress: on })} />
-      <Separator inset={58} />
-      <ToggleRow icon="clock.fill" title="Practice reminders" subtitle="Reviews due, streak at risk" value={value("reminders")} onChange={(on) => prefs.mutate({ notifyReminders: on })} />
-      <Separator inset={58} />
-      <ToggleRow icon="envelope.fill" title="Reminder emails" subtitle="Weekly summary and come-back nudges" value={value("emailReminders")} onChange={(on) => prefs.mutate({ notifyEmailReminders: on })} />
     </Group>
   );
 }

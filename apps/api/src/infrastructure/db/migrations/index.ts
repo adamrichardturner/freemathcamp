@@ -12,6 +12,7 @@ import * as m0011 from "./0011_league_opt_in_by_default";
 import * as m0012 from "./0012_apple_refresh_tokens";
 import * as m0013 from "./0013_password_reset_tokens";
 import * as m0014 from "./0014_signup_details";
+import * as m0015 from "./0015_notification_preferences";
 
 /** Static registry so migrations survive bundling. Append new ones in order. */
 export const migrations: Record<string, Migration> = {
@@ -28,4 +29,5 @@ export const migrations: Record<string, Migration> = {
   "0012_apple_refresh_tokens": m0012,
   "0013_password_reset_tokens": m0013,
   "0014_signup_details": m0014,
+  "0015_notification_preferences": m0015,
 };

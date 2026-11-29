@@ -1,0 +1,63 @@
+name: Release
+
+# When a pull request merges, apply its changesets: bump the version of each package it
+# names, add its line to that package's CHANGELOG.md, and tag the new versions.
+# See .changeset/README.md.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# One at a time, so two merges close together cannot both write the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The tip of main, not the pushed commit: an earlier run may have committed since.
+          ref: main
+          # The changelog links each line to the commit and pull request that added it.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      # Only the repository root, which is where Changesets lives.
+      - run: pnpm install --frozen-lockfile --filter freemathcamp
+      - name: Bump versions and write changelogs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # `changeset version` fails when there is nothing to apply, which is the usual case
+          # for a push that carries no changeset (the Version packages commit, CI-only changes).
+          if [ -z "$(find .changeset -name '*.md' ! -name README.md)" ]; then
+            echo "No changesets to apply."
+            exit 0
+          fi
+          pnpm changeset version
+      # A push made with the workflow's own token starts no other workflow, so this
+      # commit does not deploy anything or run Release again.
+      - name: Commit, tag and push
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changesets to apply."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Version packages" -m "$(git diff --cached --name-only -- '*package.json' | sed 's|/package.json||' | while read -r dir; do node -p "const p = require('./$dir/package.json'); p.name + '@' + p.version"; done)"
+          git pull --rebase origin main
+          pnpm changeset git-tag
+          git push origin HEAD:main --follow-tags
+          git push origin --tags
