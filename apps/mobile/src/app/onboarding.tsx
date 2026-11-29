@@ -3,8 +3,8 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, Switch, View, type LayoutChangeEvent } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PanResponder, Pressable, Switch, View, type LayoutChangeEvent } from "react-native";
 import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LearningModeCards } from "@/components/learning-mode";
@@ -41,7 +41,7 @@ const PICTURES = {
   },
 } as const;
 /** Width over height of the pictures, as tour-images.py cuts them. */
-const ASPECT = { iphone: 660 / 1000, ipad: 1376 / 1200 } as const;
+const ASPECT = { iphone: 660 / 1000, ipad: 1376 / 1720 } as const;
 
 type StepName = keyof (typeof PICTURES)["iphone"];
 type Step = { name: StepName; title: string; text: string };
@@ -85,6 +85,8 @@ export default function Onboarding() {
   // An iPad held sideways (or a wide, short window): the words sit beside the picture.
   const beside = wide && width > height;
 
+  // Room for buttons sized to their labels; in a phone-width column they share the width instead.
+  const roomy = medium && !beside;
   const [canAsk, setCanAsk] = useState(false);
   useEffect(() => void pushPermission().then((s) => setCanAsk(s === "undetermined")).catch(() => {}), []);
   const steps = useMemo(() => (canAsk ? [...STEPS, REMINDERS] : STEPS), [canAsk]);
@@ -133,11 +135,23 @@ export default function Onboarding() {
     onError: () => router.canGoBack() && router.back(),
   });
 
-  const stage = <Stage steps={steps} position={position} tablet={wide} beside={beside} topInset={insets.top} />;
+  // The words are what scrolls, so a sideways swipe on the picture turns the page too.
+  const turn = useRef((_by: number) => {});
+  turn.current = (by) => !finish.isPending && go(step + by);
+  const swipe = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onPanResponderRelease: (_e, g) => {
+        if (Math.abs(g.dx) > 48 || Math.abs(g.vx) > 0.5) turn.current(g.dx < 0 ? 1 : -1);
+      },
+    }),
+  ).current;
+
+  const stage = <Stage steps={steps} position={position} tablet={wide} beside={beside} topInset={insets.top} handlers={swipe.panHandlers} />;
 
   const words = (
     <View style={{ flexShrink: 0, flex: beside ? 1 : undefined, justifyContent: "center" }} onLayout={(e: LayoutChangeEvent) => setPage(Math.round(e.nativeEvent.layout.width))}>
-      <View style={{ flexDirection: "row", gap: 6, paddingHorizontal: beside ? 40 : 24, paddingTop: beside ? 0 : 18, paddingBottom: 14, alignSelf: beside || !medium ? "flex-start" : "center" }} accessibilityLabel={`Step ${step + 1} of ${steps.length}`} accessible>
+      <View style={{ flexDirection: "row", gap: 6, paddingHorizontal: beside ? 40 : 24, paddingTop: beside ? 0 : 18, paddingBottom: 14, width: "100%", maxWidth: beside ? undefined : 620 + 48, alignSelf: "center" }} accessibilityLabel={`Step ${step + 1} of ${steps.length}`} accessible {...swipe.panHandlers}>
         {steps.map((s, i) => (
           <Dot key={s.name} index={i} position={position} />
         ))}
@@ -180,18 +194,18 @@ export default function Onboarding() {
           </View>
         ))}
       </Animated.ScrollView>
-      <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: beside ? 40 : 24, paddingTop: 22, width: "100%", maxWidth: beside ? undefined : 620 + 48, alignSelf: "center", justifyContent: medium ? "flex-end" : "flex-start" }}>
+      <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: beside ? 40 : 24, paddingTop: 22, width: "100%", maxWidth: beside ? undefined : 620 + 48, alignSelf: "center", justifyContent: roomy ? "flex-end" : "flex-start" }} {...swipe.panHandlers}>
         {asks ? (
-          <Button title="Not now" variant="outline" size="lg" style={medium ? { minWidth: 130 } : { flex: 1 }} disabled={finish.isPending} onPress={() => finish.mutate(false)} />
+          <Button title="Not now" variant="outline" size="lg" style={roomy ? { minWidth: 130 } : { flex: 1 }} disabled={finish.isPending} onPress={() => finish.mutate(false)} />
         ) : (
-          step > 0 && <Button title="Back" variant="outline" size="lg" style={medium ? { minWidth: 130 } : { flex: 1 }} disabled={finish.isPending} onPress={() => go(step - 1)} />
+          step > 0 && <Button title="Back" variant="outline" size="lg" style={roomy ? { minWidth: 130 } : { flex: 1 }} disabled={finish.isPending} onPress={() => go(step - 1)} />
         )}
         <Button
           title={asks ? "Turn on reminders" : last ? "Start learning" : "Next"}
           icon={asks ? "bell.badge.fill" : undefined}
           iconRight={last ? undefined : "arrow.right"}
           size="lg"
-          style={medium ? { minWidth: 220 } : { flex: 2 }}
+          style={roomy ? { minWidth: 220 } : { flex: 2 }}
           loading={finish.isPending}
           onPress={() => (last ? finish.mutate(asks) : go(step + 1))}
         />
@@ -241,7 +255,7 @@ type Position = ReturnType<typeof usePosition>;
  * wash of the brand's colours. Every picture is mounted from the start, and
  * fades in as its page is swiped to.
  */
-function Stage({ steps, position, tablet, beside, topInset }: { steps: Step[]; position: Position; tablet: boolean; beside: boolean; topInset: number }) {
+function Stage({ steps, position, tablet, beside, topInset, handlers }: { steps: Step[]; position: Position; tablet: boolean; beside: boolean; topInset: number; handlers: object }) {
   const { c, scheme } = useTheme();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const kind = tablet ? "ipad" : "iphone";
@@ -249,7 +263,7 @@ function Stage({ steps, position, tablet, beside, topInset }: { steps: Step[]; p
   const top = topInset + (tablet ? (beside ? 48 : 36) : 14);
   const deviceWidth = tablet ? Math.min(size.width - (beside ? 96 : 120), 900) : Math.min(size.width * 0.64, Math.max(200, (size.height - top) * 0.9), 300);
   return (
-    <View style={{ flex: 1, flexShrink: 1, minHeight: 0, overflow: "hidden", backgroundColor: c.muted }} onLayout={(e) => setSize(e.nativeEvent.layout)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={{ flex: 1, flexShrink: 1, minHeight: 0, overflow: "hidden", backgroundColor: c.muted }} onLayout={(e) => setSize(e.nativeEvent.layout)} {...handlers} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <LinearGradient colors={[alpha(c.primary, scheme === "dark" ? 0.34 : 0.3), alpha(c.chart5, 0.14), alpha(c.chart2, scheme === "dark" ? 0.26 : 0.3)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} />
       {size.width > 0 &&
         steps.map((s, i) => (

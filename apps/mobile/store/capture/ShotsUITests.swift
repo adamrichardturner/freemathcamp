@@ -109,7 +109,7 @@ final class ShotsUITests: XCTestCase {
     shot("tour-4")
     // While iOS hasn't been asked about notifications, a last step explains them first.
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    if app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Next")).firstMatch.exists {
+    if app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Next")).firstMatch.exists {
       press("Next")
       XCTAssertTrue(app.staticTexts["Keep your streak going"].waitForExistence(timeout: 5), "The reminders step")
       settle(2)
@@ -171,9 +171,9 @@ final class ShotsUITests: XCTestCase {
     settle(3)
   }
 
-  /// Taps the first element whose label starts with `label` (a button's label may carry its icon's too).
+  /// Taps the first button whose label has `label` in it (a button's label may carry its icon's too).
   private func press(_ label: String) {
-    let el = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+    let el = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
     XCTAssertTrue(el.waitForExistence(timeout: 5), "\(label) is there")
     el.tap()
   }

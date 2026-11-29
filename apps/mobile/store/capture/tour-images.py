@@ -21,7 +21,7 @@ out = mobile / "assets/images/tour"
 # Step of the tour -> the capture it shows.
 STEPS = {"lesson": "lesson", "plan": "learn", "path": "course", "leagues": "leagues", "reminders": "progress"}
 # Per device: the size to save at (the ASPECT in onboarding.tsx) and WebP quality.
-DEVICES = {"iphone": ((660, 1000), 82), "ipad": ((1376, 1200), 80)}
+DEVICES = {"iphone": ((660, 1000), 82), "ipad": ((1376, 1720), 78)}
 
 for device, ((width, height), quality) in DEVICES.items():
     for theme in ("light", "dark"):
