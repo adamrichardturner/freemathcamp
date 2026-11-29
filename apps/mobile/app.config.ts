@@ -1,5 +1,9 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
+// The floor for the app version; scripts/resolve-version.mjs raises it past the
+// App Store's before each release build.
+import { version } from "./version.json";
+
 /**
  * FreeMathCamp for iOS. Values that differ per machine or per release come from
  * the environment (see .env.example), so the same config serves local builds,
@@ -22,7 +26,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: "FreeMathCamp",
   slug: "freemathcamp",
   owner: "adamrichardturner",
-  version: "1.0.1",
+  version,
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "freemathcamp",
