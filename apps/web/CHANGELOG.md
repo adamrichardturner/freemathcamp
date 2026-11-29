@@ -1,0 +1,7 @@
+# @fmc/web
+
+## 0.2.0
+
+### Minor Changes
+
+- [#41](https://github.com/adamrichardturner/freemathcamp/pull/41) [`b260e72`](https://github.com/adamrichardturner/freemathcamp/commit/b260e72ac1b80c6cf9bacb8f9692c6d7621149a2) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Redesign the welcome tour: each step now sits beside a real screenshot of the screen it describes, in light and dark. The iOS tour swipes between steps, works on an iPad held sideways, and explains notifications before iOS asks.
