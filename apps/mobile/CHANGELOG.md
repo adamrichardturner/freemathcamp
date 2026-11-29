@@ -1,5 +1,11 @@
 # @fmc/mobile
 
+## 1.1.1
+
+### Patch Changes
+
+- [#42](https://github.com/adamrichardturner/freemathcamp/pull/42) [`3138fa6`](https://github.com/adamrichardturner/freemathcamp/commit/3138fa6b548fca2607a4e774f8ffa99f00c61596) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Notification settings on iPhone are laid out one topic per row, each with its own switch and Push and Email chips, so nothing is squeezed. The push switch now responds straight away and says so if it can't be turned on.
+
 ## 1.1.0
 
 ### Minor Changes
