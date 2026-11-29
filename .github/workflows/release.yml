@@ -37,7 +37,14 @@ jobs:
       - name: Bump versions and write changelogs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: pnpm changeset version
+        run: |
+          # `changeset version` fails when there is nothing to apply, which is the usual case
+          # for a push that carries no changeset (the Version packages commit, CI-only changes).
+          if [ -z "$(find .changeset -name '*.md' ! -name README.md)" ]; then
+            echo "No changesets to apply."
+            exit 0
+          fi
+          pnpm changeset version
       # A push made with the workflow's own token starts no other workflow, so this
       # commit does not deploy anything or run Release again.
       - name: Commit, tag and push
