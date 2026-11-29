@@ -1,5 +1,11 @@
 # @fmc/mobile
 
+## 1.1.3
+
+### Patch Changes
+
+- [#45](https://github.com/adamrichardturner/freemathcamp/pull/45) [`8c5cc08`](https://github.com/adamrichardturner/freemathcamp/commit/8c5cc08bea7dd5853e2a07578d367f25350b7653) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Settings switches no longer flick back to their old position for a moment after you tap them, and rows keep their height as switches change.
+
 ## 1.1.2
 
 ### Patch Changes
