@@ -59,6 +59,15 @@
             "./store/screenshots/ipad/05-leagues.png",
             "./store/screenshots/ipad/06-course.png",
             "./store/screenshots/ipad/07-welcome.png"
+          ],
+          "APP_IPHONE_DUO": [
+            "./store/screenshots/duo/01-learn.png",
+            "./store/screenshots/duo/02-lesson.png",
+            "./store/screenshots/duo/03-practice.png",
+            "./store/screenshots/duo/04-progress.png",
+            "./store/screenshots/duo/05-leagues.png",
+            "./store/screenshots/duo/06-course.png",
+            "./store/screenshots/duo/07-welcome.png"
           ]
         }
       },
@@ -110,6 +119,15 @@
             "./store/screenshots/ipad/05-leagues.png",
             "./store/screenshots/ipad/06-course.png",
             "./store/screenshots/ipad/07-welcome.png"
+          ],
+          "APP_IPHONE_DUO": [
+            "./store/screenshots/duo/01-learn.png",
+            "./store/screenshots/duo/02-lesson.png",
+            "./store/screenshots/duo/03-practice.png",
+            "./store/screenshots/duo/04-progress.png",
+            "./store/screenshots/duo/05-leagues.png",
+            "./store/screenshots/duo/06-course.png",
+            "./store/screenshots/duo/07-welcome.png"
           ]
         }
       }
