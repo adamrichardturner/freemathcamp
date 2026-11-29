@@ -47,7 +47,7 @@ const listing = [
   { name: "01-learn", title: "Your plan for *today*, every day", sub: "Reviews, repairs and new ideas, mixed for you", theme: "indigo" },
   { name: "02-lesson", title: "Lessons that *show* the idea", sub: "Interactive visuals and worked examples", theme: "aurora" },
   { name: "03-practice", title: "Practice that *adapts* to you", sub: "Harder as you improve, gentler when you're stuck", theme: "indigo" },
-  { name: "04-progress", title: "Watch mastery *grow*", sub: "Streaks, daily goals and every lesson's progress", theme: "aurora" },
+  { name: "04-progress", title: "Watch mastery *grow*", sub: "Where you stand and what to brush up next", theme: "aurora" },
   { name: "05-leagues", title: "Friendly *weekly* leagues", sub: "Earn XP for every problem you solve", theme: "night" },
   { name: "06-course", title: "Place value to your first *limits*", sub: "95 connected lessons, free and ad-free", theme: "indigo" },
   { name: "07-welcome", title: "Your path, *your* way", sub: "Unlock lessons in order, or explore them all", theme: "aurora" },
