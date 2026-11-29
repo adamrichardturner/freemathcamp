@@ -112,7 +112,10 @@ describe.skipIf(!enabled)("admin API", () => {
     expect(overview.body.lessons.length).toBeGreaterThan(90);
 
     const found = await asAdmin("get", `/api/admin/users?q=${encodeURIComponent(email.toUpperCase())}`);
-    expect(found.body).toMatchObject({ total: 1, users: [{ id, email, problems: 0, mastered: 0, signIn: "password" }] });
+    expect(found.body).toMatchObject({
+      total: 1,
+      users: [{ id, email, problems: 0, mastered: 0, signInMethods: ["password"], signup: { platform: "web", method: "password" }, activeOn: { ios: false, web: true } }],
+    });
     // LIKE wildcards are searched literally.
     expect((await asAdmin("get", "/api/admin/users?q=%25%25%25nobody").send()).body.total).toBe(0);
 
@@ -120,6 +123,60 @@ describe.skipIf(!enabled)("admin API", () => {
     expect(detail.body.user).toMatchObject({ id, email, emailVerified: true });
     expect(detail.body).not.toHaveProperty("user.passwordHash");
     expect((await asAdmin("get", `/api/admin/users/${SOME_ID}/foundations`)).status).toBe(404);
+  });
+
+  it("shows where an account signed up and which devices it's signed in on", async () => {
+    const email = `admin-ios+${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
+    const agentString = "FreeMathCamp/1.0.1 iOS (iPhone 16 Pro; iOS 18.1; phone)";
+    // The iOS app: no Origin, its own header and user agent, and a bearer token back.
+    const signUp = await request(app)
+      .post("/api/auth/register")
+      .set("x-fmc-client", "ios")
+      .set("User-Agent", agentString)
+      .send({ email, password: PASSWORD, displayName: "Phone Learner", username: handle() });
+    expect(signUp.status).toBe(201);
+    const id = signUp.body.user.id as string;
+    await request(app)
+      .post("/api/me/push/subscriptions")
+      .set("x-fmc-client", "ios")
+      .set("User-Agent", agentString)
+      .set("Authorization", `Bearer ${signUp.body.session.token}`)
+      .send({ platform: "ios", token: "ab".repeat(32) });
+    // Then the same learner signs in on the web.
+    const web = await request(app).post("/api/auth/login").set("Origin", ORIGIN).set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36").send({ email, password: PASSWORD });
+    expect(web.status).toBe(200);
+
+    const onIos = await asAdmin("get", `/api/admin/users?platform=ios&q=${encodeURIComponent(email)}`);
+    expect(onIos.body.users).toMatchObject([
+      { id, signup: { platform: "ios", method: "password", device: "iPhone 16 Pro · iOS 18.1 · app 1.0.1" }, activeOn: { ios: true, web: true } },
+    ]);
+    expect((await asAdmin("get", `/api/admin/users?platform=web&q=${encodeURIComponent(email)}`)).body.total).toBe(0);
+    expect((await asAdmin("get", "/api/admin/users?platform=android")).status).toBe(400);
+
+    const detail = (await asAdmin("get", `/api/admin/users/${id}/foundations`)).body;
+    expect(detail.user).toMatchObject({ signupUserAgent: agentString, notifications: { reminders: true, emailReminders: true }, league: { tier: "Bronze" }, providers: [] });
+    expect(detail.devices).toMatchObject([
+      { platform: "web", kind: "desktop", browser: "Chrome 131", os: "macOS", label: "Chrome 131 on macOS" },
+      { platform: "ios", kind: "phone", model: "iPhone 16 Pro", os: "iOS 18.1", appVersion: "1.0.1" },
+    ]);
+    expect(detail.push).toMatchObject([{ platform: "ios", device: "iPhone 16 Pro · iOS 18.1 · app 1.0.1", failures: 0 }]);
+    expect(JSON.stringify(detail)).not.toContain(signUp.body.session.token);
+
+    const overview = (await asAdmin("get", "/api/admin/overview/foundations")).body;
+    expect(overview.signupPlatforms.ios).toBeGreaterThan(0);
+    expect(overview.reach.bothUsers).toBeGreaterThan(0);
+    expect(overview.reach.iosPush).toBeGreaterThan(0);
+    expect(overview.signIn.password).toBeGreaterThan(0);
+    await asAdmin("delete", `/api/admin/users/${id}`, { confirmEmail: email });
+  });
+
+  it("serves the app-links file only when the app's id is known", async () => {
+    expect((await request(app).get("/api/app-links/apple-app-site-association")).status).toBe(404);
+    const withApp = createApp(runtime, { webOrigin: ORIGIN, secureCookies: false, appleApp: { teamId: "TEAM123456", bundleId: "com.freemathcamp.app" } });
+    const res = await request(withApp).get("/api/app-links/apple-app-site-association");
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/^application\/json/);
+    expect(res.body.applinks.details[0].appIDs).toEqual(["TEAM123456.com.freemathcamp.app"]);
   });
 
   it("sets or resets a password, signing the learner out everywhere", async () => {

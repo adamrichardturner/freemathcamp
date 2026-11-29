@@ -15,6 +15,7 @@ App Store Connect name **FreeMathCamp**, bundle id **`com.freemathcamp.app`**.
 | API | `https://api.freemathcamp.app` directly, with a bearer token kept in the iOS keychain. The app sends `x-fmc-client: ios`, which the API requires for origin-less writes |
 | Sign-in | Apple (`expo-apple-authentication`) and Google (`@react-native-google-signin/google-signin`) on the device; the API verifies the ID token against the provider's keys (`POST /api/auth/apple`, `POST /api/auth/google/id-token`) |
 | Push | APNs directly: the app registers its device token with `POST /api/me/push/subscriptions` (see `docs/notifications.md`) |
+| Links | Universal links: `https://freemathcamp.app/courses/…` (and the other paths in `apps/api/src/domain/app-links.ts`) open in the app when it's installed. `app.config.ts` declares the associated domain, the site serves `/.well-known/apple-app-site-association`, and `src/app/+native-intent.ts` maps each site path to a screen (`src/lib/links.ts`). The email confirmation link lands on `src/app/verify-email.tsx` |
 
 ## Run it locally
 
