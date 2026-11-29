@@ -143,7 +143,7 @@ final class ShotsUITests: XCTestCase {
 
   private func signInIfNeeded() {
     let existing = app.buttons["I already have an account"]
-    guard existing.waitForExistence(timeout: 6) else { return }
+    guard existing.waitForExistence(timeout: 20) else { return }
     existing.tap()
     let email = app.textFields.firstMatch
     XCTAssertTrue(email.waitForExistence(timeout: 5))
