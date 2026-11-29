@@ -28,7 +28,7 @@
           "revision",
           "tutor"
         ],
-        "releaseNotes": "The first release of FreeMathCamp for iPhone and iPad.",
+        "releaseNotes": "• A new welcome tour: each step sits beside the real screen it describes, in light and dark mode, and you can swipe through it.\n• Clearer notification settings: one topic per row, each with its own Push and Email choice.\n• Lesson and course links from freemathcamp.app and our emails now open in the app.\n• The app explains what reminders are for before iOS asks about notifications.",
         "marketingUrl": "https://freemathcamp.app",
         "supportUrl": "https://freemathcamp.app/support",
         "privacyPolicyUrl": "https://freemathcamp.app/privacy",
@@ -59,6 +59,15 @@
             "./store/screenshots/ipad/05-leagues.png",
             "./store/screenshots/ipad/06-course.png",
             "./store/screenshots/ipad/07-welcome.png"
+          ],
+          "APP_IPHONE_DUO": [
+            "./store/screenshots/duo/01-learn.png",
+            "./store/screenshots/duo/02-lesson.png",
+            "./store/screenshots/duo/03-practice.png",
+            "./store/screenshots/duo/04-progress.png",
+            "./store/screenshots/duo/05-leagues.png",
+            "./store/screenshots/duo/06-course.png",
+            "./store/screenshots/duo/07-welcome.png"
           ]
         }
       },
@@ -79,7 +88,7 @@
           "homework",
           "tutor"
         ],
-        "releaseNotes": "The first release of FreeMathCamp for iPhone and iPad.",
+        "releaseNotes": "• A new welcome tour: each step sits beside the real screen it describes, in light and dark mode, and you can swipe through it.\n• Clearer notification settings: one topic per row, each with its own Push and Email choice.\n• Lesson and course links from freemathcamp.app and our emails now open in the app.\n• The app explains what reminders are for before iOS asks about notifications.",
         "marketingUrl": "https://freemathcamp.app",
         "supportUrl": "https://freemathcamp.app/support",
         "privacyPolicyUrl": "https://freemathcamp.app/privacy",
@@ -110,6 +119,15 @@
             "./store/screenshots/ipad/05-leagues.png",
             "./store/screenshots/ipad/06-course.png",
             "./store/screenshots/ipad/07-welcome.png"
+          ],
+          "APP_IPHONE_DUO": [
+            "./store/screenshots/duo/01-learn.png",
+            "./store/screenshots/duo/02-lesson.png",
+            "./store/screenshots/duo/03-practice.png",
+            "./store/screenshots/duo/04-progress.png",
+            "./store/screenshots/duo/05-leagues.png",
+            "./store/screenshots/duo/06-course.png",
+            "./store/screenshots/duo/07-welcome.png"
           ]
         }
       }
