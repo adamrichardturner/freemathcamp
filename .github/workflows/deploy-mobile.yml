@@ -38,18 +38,28 @@ jobs:
         working-directory: apps/mobile
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Changesets reads the history to write the changelog.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The Release workflow commits the version bump to main after this commit, so
+      # apply the same bump here (uncommitted) and the build carries the new version.
+      - name: Apply pending version bumps
+        working-directory: .
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm changeset version
       - uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
-      # Apple rejects a build whose version is already approved, so move version.json
-      # past the App Store's. EAS uploads the working tree, so no commit is needed.
+      # Apple rejects a build whose version is already approved, so move the version
+      # in package.json past the App Store's. EAS uploads the working tree, so no commit is needed.
       - name: Pick a version the App Store will accept
         run: pnpm version:resolve
       # Signing credentials and the App Store Connect API key live on EAS; the build
