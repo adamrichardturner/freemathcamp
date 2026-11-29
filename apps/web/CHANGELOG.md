@@ -1,5 +1,11 @@
 # @fmc/web
 
+## 0.2.1
+
+### Patch Changes
+
+- [#43](https://github.com/adamrichardturner/freemathcamp/pull/43) [`90ced51`](https://github.com/adamrichardturner/freemathcamp/commit/90ced51771ba22cc4657bf0d77ab0ba853c0793d) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Retake the App Store screenshots from the current app, including the redesigned welcome tour, and refresh the landing page's tour image.
+
 ## 0.2.0
 
 ### Minor Changes
