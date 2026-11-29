@@ -1,6 +1,7 @@
 import { LEARNING_MODES } from "@fmc/curriculum";
 import { Effect, ParseResult, Schema } from "effect";
 import { ValidationError } from "../domain/errors";
+import { TOPIC_IDS, type NotificationTopic } from "../domain/notifications";
 
 /** Decodes untrusted input, failing with a readable ValidationError. */
 export const decode = <A, I>(schema: Schema.Schema<A, I>, input: unknown) =>
@@ -43,6 +44,7 @@ export const AppleIdTokenBody = Schema.Struct({
 });
 export const LoginBody = Schema.Struct({ email: Email, password: Schema.String.pipe(Schema.maxLength(128)) });
 export const ProfileBody = Schema.Struct({ displayName: DisplayName });
+const TopicPreferencePatch = Schema.partial(Schema.Struct({ enabled: Schema.Boolean, push: Schema.Boolean, email: Schema.Boolean }));
 export const PreferencesBody = Schema.Struct({
   dailyGoal: Schema.optional(Schema.Int.pipe(Schema.between(1, 100, { message: () => "Pick a daily goal between 1 and 100 problems." }))),
   learningMode: Schema.optional(Schema.Literal(...LEARNING_MODES)),
@@ -50,6 +52,13 @@ export const PreferencesBody = Schema.Struct({
   notifyReminders: Schema.optional(Schema.Boolean),
   notifyProgress: Schema.optional(Schema.Boolean),
   notifyEmailReminders: Schema.optional(Schema.Boolean),
+  /** Only the topics and channels being changed; everything else is left as it is. */
+  notificationTopics: Schema.optional(Schema.partial(Schema.Struct(Object.fromEntries(TOPIC_IDS.map((t) => [t, TopicPreferencePatch])) as Record<NotificationTopic, typeof TopicPreferencePatch>))),
+  reminderHours: Schema.optional(
+    Schema.Struct({ from: Schema.Int.pipe(Schema.between(0, 23)), to: Schema.Int.pipe(Schema.between(1, 24)) }).pipe(
+      Schema.filter((w) => w.from < w.to, { message: () => "Reminder hours must end after they start." }),
+    ),
+  ),
 });
 export const ChangePasswordBody = Schema.Struct({
   currentPassword: Schema.optional(Schema.String.pipe(Schema.maxLength(128))),

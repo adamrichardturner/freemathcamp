@@ -65,6 +65,21 @@ export function SettingsCard({
   );
 }
 
+/** A titled group of cards that the page's section nav links to. `aside` sits opposite the title. */
+export function Section({ id, title, aside, children }: { id: string; title: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-24 space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={`${id}-heading`} className="text-sm font-semibold tracking-wider text-muted-foreground uppercase">
+          {title}
+        </h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 /** Label + control + help/error text, in a consistent layout. */
 export function Field({ id, label, help, error, children }: { id: string; label: string; help?: ReactNode; error?: string | null; children: ReactNode }) {
   return (

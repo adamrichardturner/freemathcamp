@@ -1,7 +1,8 @@
 import type { LearningMode } from "@fmc/curriculum";
 import { Context, type Effect } from "effect";
 import type { Conflict, DatabaseError, EmailDeliveryError } from "../domain/errors";
-import type { NotificationDraft } from "../domain/notifications";
+import type { NotificationDraft, StoredTopicPreferences } from "../domain/notifications";
+import type { ReminderWindow } from "../domain/reminders";
 import type {
   AccountEventKind,
   ExerciseProgress,
@@ -31,6 +32,9 @@ export interface UserPreferencesPatch {
   notifyReminders?: boolean | undefined;
   notifyProgress?: boolean | undefined;
   notifyEmailReminders?: boolean | undefined;
+  /** The whole stored value, already merged with what was there. */
+  notificationTopics?: StoredTopicPreferences | undefined;
+  reminderHours?: ReminderWindow | undefined;
   leagueOptIn?: boolean | undefined;
 }
 
@@ -52,7 +56,7 @@ export interface UserRepositoryShape {
   oauthRefreshTokens(userId: string, provider: OAuthProvider): Db<string[]>;
   upsertOAuthUser(input: { provider: OAuthProvider; providerUserId: string; email: string; displayName: string; avatarUrl: string | null }): Db<User>;
   markEmailVerified(id: string): Db<User>;
-  /** Turns reminder emails off for whoever owns this token; returns the user, if any. */
+  /** Turns every optional email off for whoever owns this token; returns the user, if any. */
   unsubscribeReminderEmails(token: string): Db<User | undefined>;
   updatePreferences(id: string, prefs: UserPreferencesPatch): Db<User>;
   markOnboarded(id: string): Db<User>;
@@ -344,7 +348,7 @@ export type NotificationFilter = "all" | "unread" | "kept";
 
 export interface NotificationRepositoryShape {
   /** Stores a notification; returns undefined when its dedupe key was already used. */
-  create(userId: string, draft: NotificationDraft & { category: NotificationCategory; email: boolean }): Db<Notification | undefined>;
+  create(userId: string, draft: NotificationDraft & { category: NotificationCategory; push: boolean; email: boolean }): Db<Notification | undefined>;
   /** Newest first, excluding dismissed. `before` is the cursor (created_at of the last item seen). */
   list(userId: string, opts: { filter: NotificationFilter; limit: number; before?: { createdAt: Date; id: string } | undefined }): Db<Notification[]>;
   counts(userId: string): Db<{ unseen: number; unread: number; kept: number; total: number }>;

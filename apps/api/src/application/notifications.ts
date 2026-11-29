@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { categoryOf, emailPolicy, type NotificationDraft } from "../domain/notifications";
+import { categoryOf, emailPolicy, resolveTopics, topicOf, TOPICS, type NotificationDraft, type NotificationKind } from "../domain/notifications";
 import { NotFound, ValidationError } from "../domain/errors";
 import type { Notification, PushPlatform, User } from "../infrastructure/db/schema";
 import { NotificationRepository, PushGateway, PushSubscriptionRepository, UserRepository, type NotificationFilter } from "./ports";
@@ -19,18 +19,28 @@ export const toNotificationView = (n: Notification) => ({
 });
 
 /**
- * Records a notification for a learner, honouring their preferences (account
- * notices always go through). Push delivery happens later from the outbox.
+ * Records a notification for a learner, honouring their preferences: a topic
+ * (or its whole group) that's off records nothing, and one that's on reaches
+ * push and email only where the learner asked for it. Account and security
+ * notices always go through. Delivery happens later from the outbox.
  */
-type Recipient = Pick<User, "id" | "notify_progress" | "notify_reminders" | "notify_email_reminders">;
+type Recipient = Pick<User, "id" | "notify_progress" | "notify_reminders" | "notify_email_reminders" | "notification_topics">;
+
+/** The channels a notification of this kind may use for this learner right now; null when it shouldn't exist at all. */
+export const channelsFor = (user: Omit<Recipient, "id">, kind: NotificationKind): { push: boolean; email: boolean } | null => {
+  const topic = topicOf(kind);
+  if (!topic) return { push: true, email: emailPolicy(kind) === "always" };
+  const group = TOPICS[topic].category === "progress" ? user.notify_progress : user.notify_reminders;
+  const pref = resolveTopics(user.notification_topics)[topic];
+  if (!group || !pref.enabled) return null;
+  return { push: pref.push, email: pref.email && user.notify_email_reminders };
+};
 
 export const notify = (user: Recipient, draft: NotificationDraft) =>
   Effect.gen(function* () {
-    const category = categoryOf(draft.kind);
-    if ((category === "progress" && !user.notify_progress) || (category === "reminder" && !user.notify_reminders)) return undefined;
-    const policy = emailPolicy(draft.kind);
-    const email = policy === "always" || (policy === "reminder" && user.notify_email_reminders);
-    return yield* Effect.flatMap(NotificationRepository, (r) => r.create(user.id, { ...draft, category, email }));
+    const channels = channelsFor(user, draft.kind);
+    if (!channels) return undefined;
+    return yield* Effect.flatMap(NotificationRepository, (r) => r.create(user.id, { ...draft, category: categoryOf(draft.kind), ...channels }));
   });
 
 /** Notifications are a side effect: a failure is logged, never surfaced to the action that caused it. */
@@ -127,6 +137,6 @@ export const removePushSubscription = (userId: string, endpoint: string) =>
     (removed) => ({ removed }),
   );
 
-/** Turns off reminder emails from the token in an email link. Answers the same either way, so tokens can't be probed. */
+/** Turns off every optional email from the token in an email link. Answers the same either way, so tokens can't be probed. */
 export const unsubscribeFromReminderEmails = (token: string) =>
   Effect.flatMap(UserRepository, (r) => r.unsubscribeReminderEmails(token)).pipe(Effect.as({ unsubscribed: true }));

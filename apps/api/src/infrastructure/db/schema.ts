@@ -1,4 +1,5 @@
 import type { LearningMode } from "@fmc/curriculum";
+import type { StoredTopicPreferences } from "../../domain/notifications";
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "kysely";
 
 type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
@@ -17,7 +18,12 @@ export interface UsersTable {
   timezone: Generated<string>;
   notify_reminders: Generated<boolean>;
   notify_progress: Generated<boolean>;
+  /** Every optional email (reminders, summaries, milestones); security notices ignore it. */
   notify_email_reminders: Generated<boolean>;
+  /** Per-topic choices the learner changed; see TOPICS in domain/notifications.ts. */
+  notification_topics: ColumnType<StoredTopicPreferences, string | undefined, string>;
+  reminder_hour_from: Generated<number>;
+  reminder_hour_to: Generated<number>;
   email_unsubscribe_token: Generated<string>;
   created_at: Generated<Date>;
   last_active_at: Timestamp | null;

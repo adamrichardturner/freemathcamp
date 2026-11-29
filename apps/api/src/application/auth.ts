@@ -7,7 +7,7 @@ import { isReservedUsername } from "../domain/leagues";
 import { PasswordHasher } from "../infrastructure/security/password";
 import { hashToken, newSessionToken } from "../infrastructure/security/tokens";
 import type { OAuthProvider, User } from "../infrastructure/db/schema";
-import { describeDevice, notices } from "../domain/notifications";
+import { describeDevice, notices, resolveTopics, type NotificationTopic, type TopicPreference } from "../domain/notifications";
 import { sendVerificationEmail } from "./email-verification";
 import { notifySafely } from "./notifications";
 import { SessionRepository, UserRepository } from "./ports";
@@ -29,7 +29,16 @@ export interface PublicUser {
   learningMode: LearningMode;
   onboarded: boolean;
   timezone: string;
-  notifications: { reminders: boolean; progress: boolean; emailReminders: boolean };
+  notifications: {
+    /** Switches for a whole group of topics. */
+    reminders: boolean;
+    progress: boolean;
+    /** Every optional email; off means only security notices are emailed. */
+    emailReminders: boolean;
+    topics: Record<NotificationTopic, TopicPreference>;
+    /** Local hours reminders may arrive in. */
+    reminderHours: { from: number; to: number };
+  };
   leagueOptIn: boolean;
   /** Only shows the admin link; every admin route checks for itself. */
   isAdmin: boolean;
@@ -48,7 +57,13 @@ export const toPublicUser = (u: User): PublicUser => ({
   learningMode: u.learning_mode,
   onboarded: u.onboarded_at !== null,
   timezone: u.timezone,
-  notifications: { reminders: u.notify_reminders, progress: u.notify_progress, emailReminders: u.notify_email_reminders },
+  notifications: {
+    reminders: u.notify_reminders,
+    progress: u.notify_progress,
+    emailReminders: u.notify_email_reminders,
+    topics: resolveTopics(u.notification_topics),
+    reminderHours: { from: u.reminder_hour_from, to: u.reminder_hour_to },
+  },
   leagueOptIn: u.league_opt_in,
   isAdmin: isAdmin(u),
   createdAt: u.created_at.toISOString(),

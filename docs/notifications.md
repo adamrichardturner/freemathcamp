@@ -11,10 +11,43 @@ the API itself: there is no Firebase or other paid relay.
 | **In-app** (notification centre) | Every notification | `notifications` table, read by the web app (and later the iOS app) |
 | **Web Push** | Every notification, to browsers the learner turned push on for | The browser vendors' push services, using the open Web Push protocol signed with our VAPID keys (free) |
 | **APNs** (iOS) | Every notification, to registered iPhones/iPads | Apple's push service directly, with a token-based `.p8` key (free with an Apple Developer account) |
-| **Email** | Security notices (always); "come back", "first lesson" and weekly-summary reminders (unless unsubscribed) | Resend, through the existing email sender |
+| **Email** | Security notices (always); the topics a learner chose to get by email (see below) | Resend, through the existing email sender |
 
-Milestones and daily nudges (streak at risk, reviews due, nearly at your goal)
-stay in the app and on push, so inboxes stay quiet.
+Lessons, streaks and daily nudges (streak at risk, reviews due, nearly at your
+goal) are never emailed, so inboxes stay quiet.
+
+## What learners can choose
+
+Settings → Notifications gives one row per **topic** (`TOPICS` in
+`apps/api/src/domain/notifications.ts`). A topic that's off records nothing at
+all; one that's on always appears in the app, and the learner chooses whether it
+also goes to push and to email.
+
+| Topic | Kinds | Group | Email |
+| --- | --- | --- | --- |
+| `lessons` | lesson completed, lesson mastered | Progress | never |
+| `milestones` | unit mastered, course milestones, problem counts | Progress | off by default |
+| `streaks` | streak milestones, daily goal reached | Progress | never |
+| `leagues` | weekly league result | Progress | off by default |
+| `nudges` | streak at risk, reviews due, nearly at the goal | Reminders | never |
+| `comeback` | first-lesson and "come back" nudges | Reminders | on by default |
+| `weekly` | Monday weekly summary | Reminders | on by default |
+
+Above the topics sit three wider switches, which keep the choices beneath them:
+`notifyProgress` and `notifyReminders` turn a whole group off, and
+`notifyEmailReminders` turns off every optional email (it's also what the
+unsubscribe link in an email sets). Account and security notices ignore all of
+these. Only the learner's changes are stored (`users.notification_topics`), so
+a new default reaches everyone who hasn't chosen otherwise.
+
+Learners also set their **reminder hours** (`users.reminder_hour_from` /
+`_to`, 09:00–20:00 by default): practice reminders are only created inside
+them. A reminder tied to a time of day (streak reminders after 18:00, review
+reminders before 13:00) isn't sent if the hours rule it out, and a reminder
+topic that's off is skipped so the next one in priority can take the day's slot.
+
+The web page saves these as they're changed: quick changes are merged and sent
+as one `PATCH` once they pause (`useAutosave` in `apps/web/src/hooks/debounce.ts`).
 
 ## What triggers a notification
 
@@ -32,7 +65,7 @@ stay in the app and on push, so inboxes stay quiet.
   priority order: Monday weekly summary, streak at risk (evening), reviews due
   (morning), nearly at the daily goal (afternoon), first-lesson nudges 1/3/7 days
   after sign-up, and "come back" nudges after 2/4/7/14/30 days away (each step
-  once per lapse). Learners can switch reminders and reminder emails off.
+  once per lapse). Learners can switch reminders off, or choose which they get.
 
 Every one-off notification carries a dedupe key (unique per learner), so a
 milestone or a day's reminder is never stored twice, even with several API
@@ -53,7 +86,9 @@ event / reminder sweep ──► notifications row ──► push outbox ──�
   can run them safely. Push is drained every 5 seconds and email every 15.
 - Failures retry with exponential backoff (5 attempts for push, 4 for email).
   Endpoints the push service reports as gone are deleted. Pushes older than a
-  day and reminder emails older than 12 hours are dropped rather than sent late.
+  day and optional emails older than 12 hours are dropped rather than sent late.
+  An optional email is also dropped if the learner read it in the app first, or
+  turned that email off before it went out.
 - Reminders run under a lease row (`job_leases`), so only one instance sweeps at
   a time. Dismissed notifications are pruned after 30 days, and read ones that
   aren't kept after 180 days. Kept notifications stay until the learner removes them.
@@ -87,8 +122,11 @@ All routes are under the signed-in session.
 | `GET /api/me/push/config` | VAPID public key and which channels are enabled |
 | `POST /api/me/push/subscriptions` | Registers a device (see below) |
 | `DELETE /api/me/push/subscriptions` | `{ "endpoint" }` or `{ "token" }` |
-| `PATCH /api/me/preferences` | `notifyProgress`, `notifyReminders`, `notifyEmailReminders`, `timezone` |
-| `POST /api/email/unsubscribe?token=…` | One-click unsubscribe from reminder emails (RFC 8058) |
+| `PATCH /api/me/preferences` | `notifyProgress`, `notifyReminders`, `notifyEmailReminders`, `timezone`, `reminderHours: { from, to }`, and `notificationTopics: { <topic>: { enabled?, push?, email? } }` (only what's changing; the rest is kept) |
+| `POST /api/email/unsubscribe?token=…` | One-click unsubscribe from every optional email (RFC 8058) |
+
+The user returned by the API carries the resolved choices under
+`notifications`: `{ progress, reminders, emailReminders, topics, reminderHours }`.
 
 ## Building the iOS app
 

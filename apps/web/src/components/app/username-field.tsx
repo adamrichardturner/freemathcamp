@@ -2,8 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Check, Loader2, X } from "lucide-react";
-import { useDeferredValue } from "react";
 import { Input } from "@/components/ui/input";
+import { useDebouncedValue } from "@/hooks/debounce";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -33,24 +33,29 @@ export const suggestUsername = (email: string) => {
 };
 
 /**
- * Live availability while typing. `current` is the learner's own username, which
- * is always "available" to them. Uniqueness ignores letter case.
+ * Live availability while typing. The format is judged on every keystroke, but
+ * the server is only asked once typing pauses, and a check that's been overtaken
+ * is cancelled. `current` is the learner's own username, which is always
+ * "available" to them. Uniqueness ignores letter case.
  */
 export const useUsernameCheck = (value: string, current?: string | null) => {
-  const username = useDeferredValue(value.trim());
-  const problem = usernameProblem(username);
-  const unchanged = !!current && username === current;
-  const { data, isFetching } = useQuery({
+  const typed = value.trim();
+  const username = useDebouncedValue(typed);
+  const settled = username === typed;
+  const problem = usernameProblem(typed);
+  const unchanged = !!current && typed === current;
+  const { data, isFetching, isError } = useQuery({
     queryKey: ["username-available", username],
-    queryFn: () => api.get<{ available: boolean; reason: string | null }>(`/auth/username-available?username=${encodeURIComponent(username)}`),
-    enabled: username.length > 0 && !problem && !unchanged,
+    queryFn: ({ signal }) => api.get<{ available: boolean; reason: string | null }>(`/auth/username-available?username=${encodeURIComponent(username)}`, { signal }),
+    enabled: settled && username.length > 0 && !problem && !unchanged,
     staleTime: 10_000,
+    retry: 1,
   });
-  const stale = username !== value.trim();
-  if (!value.trim()) return { status: "empty" as const, message: null };
+  if (!typed) return { status: "empty" as const, message: null };
   if (problem) return { status: "invalid" as const, message: problem };
   if (unchanged) return { status: "unchanged" as const, message: null };
-  if (stale || isFetching || !data) return { status: "checking" as const, message: null };
+  if (!settled || isFetching) return { status: "checking" as const, message: null };
+  if (isError || !data) return { status: "unknown" as const, message: "Couldn't check that username. Check your connection and try again." };
   return data.available ? { status: "available" as const, message: `@${username} is available` } : { status: "taken" as const, message: data.reason ?? "That username is taken." };
 };
 

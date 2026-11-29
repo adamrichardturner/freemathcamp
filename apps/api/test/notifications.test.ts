@@ -139,6 +139,17 @@ describe.skipIf(!enabled)("notifications", () => {
     expect(prefs.body.user).toMatchObject({ timezone: "Europe/Paris", notifications: { progress: false, reminders: true, emailReminders: true } });
     expect((await send("patch", "/api/me/preferences", { timezone: "Mars/Olympus" })).status).toBe(400);
 
+    // Granular choices: only what's sent changes, and each patch builds on the last.
+    const first = await send("patch", "/api/me/preferences", { notificationTopics: { leagues: { email: true }, streaks: { enabled: false } }, reminderHours: { from: 7, to: 21 } });
+    expect(first.body.user.notifications).toMatchObject({
+      reminderHours: { from: 7, to: 21 },
+      topics: { leagues: { enabled: true, push: true, email: true }, streaks: { enabled: false }, weekly: { enabled: true, push: true, email: true }, lessons: { email: false } },
+    });
+    const second = await send("patch", "/api/me/preferences", { notificationTopics: { leagues: { push: false }, lessons: { email: true } } });
+    expect(second.body.user.notifications.topics).toMatchObject({ leagues: { push: false, email: true }, streaks: { enabled: false }, lessons: { email: false } });
+    expect((await send("patch", "/api/me/preferences", { reminderHours: { from: 20, to: 9 } })).status).toBe(400);
+    expect((await send("patch", "/api/me/preferences", { notificationTopics: { leagues: { push: "no" } } })).status).toBe(400);
+
     const db = createKysely(process.env.DATABASE_URL!);
     const { email_unsubscribe_token } = await db.selectFrom("users").select("email_unsubscribe_token").where("email", "=", email).executeTakeFirstOrThrow();
     await db.destroy();

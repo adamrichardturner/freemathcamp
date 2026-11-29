@@ -23,8 +23,16 @@ export const isValidTimeZone = (tz: string) => {
   }
 };
 
-/** Reminders are only sent between these local hours. */
+/** Reminders are only sent between these local hours, unless the learner chose their own. */
 export const SEND_WINDOW = { from: 9, to: 20 } as const;
+export interface ReminderWindow {
+  /** First local hour reminders may arrive in (0–23). */
+  from: number;
+  /** The hour they stop at (1–24), always after `from`. */
+  to: number;
+}
+export const isValidReminderWindow = (w: ReminderWindow) => Number.isInteger(w.from) && Number.isInteger(w.to) && w.from >= 0 && w.to <= 24 && w.from < w.to;
+export const inReminderWindow = (hour: number, w: ReminderWindow = SEND_WINDOW) => hour >= w.from && hour < w.to;
 /** Gaps (in days without practice) at which a "come back" reminder is sent, once each per lapse. */
 export const INACTIVE_STEPS = [2, 4, 7, 14, 30] as const;
 /** Days after sign-up at which a learner who never practised is nudged. */
@@ -46,6 +54,10 @@ export interface ReminderSnapshot {
   nextLesson: { id: string; title: string } | null;
   /** Reminders already created today (local day), across kinds. */
   remindersToday: number;
+  /** The learner's own reminder hours; the default window when absent. */
+  window?: ReminderWindow;
+  /** Reminder topics the learner switched off, so a lower-priority reminder can take the slot. */
+  disabled?: readonly ("nudges" | "comeback" | "weekly")[];
 }
 
 const DAY = 86_400_000;
@@ -58,9 +70,12 @@ const lessonHref = (l: { id: string } | null) => (l ? `/courses/foundations/${l.
  */
 export const planReminder = (s: ReminderSnapshot): NotificationDraft | null => {
   const { date, hour, weekday } = localClock(s.now, s.timeZone);
-  if (hour < SEND_WINDOW.from || hour >= SEND_WINDOW.to || s.remindersToday > 0) return null;
+  const window = s.window ?? SEND_WINDOW;
+  if (!inReminderWindow(hour, window) || s.remindersToday > 0) return null;
+  const on = (topic: "nudges" | "comeback" | "weekly") => !s.disabled?.includes(topic);
 
-  if (weekday === "Mon" && hour < 12 && s.problemsThisWeek > 0)
+  // The weekly summary is a morning email, but still arrives for learners whose reminder hours start later.
+  if (on("weekly") && weekday === "Mon" && hour < Math.max(12, window.from + 2) && s.problemsThisWeek > 0)
     return {
       kind: "weekly_summary",
       title: "Your week in maths",
@@ -69,7 +84,7 @@ export const planReminder = (s: ReminderSnapshot): NotificationDraft | null => {
       dedupeKey: `weekly_summary:${date}`,
     };
 
-  if (s.streak.current >= 2 && !s.streak.activeToday && hour >= 18)
+  if (on("nudges") && s.streak.current >= 2 && !s.streak.activeToday && hour >= 18)
     return {
       kind: "reminder_streak",
       title: `Keep your ${s.streak.current}-day streak alive`,
@@ -78,7 +93,7 @@ export const planReminder = (s: ReminderSnapshot): NotificationDraft | null => {
       dedupeKey: `reminder_streak:${date}`,
     };
 
-  if (s.reviewsDue >= 3 && !s.streak.activeToday && hour < 13)
+  if (on("nudges") && s.reviewsDue >= 3 && !s.streak.activeToday && hour < 13)
     return {
       kind: "reminder_reviews",
       title: `${plural(s.reviewsDue, "review")} due`,
@@ -87,7 +102,7 @@ export const planReminder = (s: ReminderSnapshot): NotificationDraft | null => {
       dedupeKey: `reminder_reviews:${date}`,
     };
 
-  if (s.streak.activeToday && s.problemsToday > 0 && s.problemsToday < s.dailyGoal && hour >= 16 && hour < 19) {
+  if (on("nudges") && s.streak.activeToday && s.problemsToday > 0 && s.problemsToday < s.dailyGoal && hour >= 16 && hour < 19) {
     const left = s.dailyGoal - s.problemsToday;
     return {
       kind: "reminder_goal",
@@ -97,6 +112,8 @@ export const planReminder = (s: ReminderSnapshot): NotificationDraft | null => {
       dedupeKey: `reminder_goal:${date}`,
     };
   }
+
+  if (!on("comeback")) return null;
 
   if (!s.lastPracticedAt) {
     const days = Math.floor((s.now.getTime() - s.joinedAt.getTime()) / DAY);

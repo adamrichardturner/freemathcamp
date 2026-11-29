@@ -30,9 +30,11 @@ async function request<T>(path: string, init?: RequestInit & { json?: unknown })
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>(path),
+  /** Pass a query's `signal` so a superseded request is cancelled rather than left to finish. */
+  get: <T>(path: string, init?: { signal?: AbortSignal }) => request<T>(path, init),
   post: <T>(path: string, json: unknown = {}) => request<T>(path, { method: "POST", json }),
-  patch: <T>(path: string, json: unknown) => request<T>(path, { method: "PATCH", json }),
+  /** `keepalive` lets a small save finish even if the page is closed straight after. */
+  patch: <T>(path: string, json: unknown, init?: { keepalive?: boolean }) => request<T>(path, { method: "PATCH", json, ...init }),
   put: <T>(path: string, json: unknown) => request<T>(path, { method: "PUT", json }),
   delete: <T>(path: string, json: unknown = {}) => request<T>(path, { method: "DELETE", json }),
 };
@@ -52,10 +54,37 @@ export interface User {
   learningMode: LearningMode;
   onboarded: boolean;
   timezone: string;
-  notifications: { reminders: boolean; progress: boolean; emailReminders: boolean };
+  notifications: NotificationPreferences;
   leagueOptIn: boolean;
   isAdmin: boolean;
   createdAt: string;
+}
+
+/** What a learner can tune separately; mirrors TOPICS in the API's domain/notifications.ts. */
+export type NotificationTopic = "lessons" | "milestones" | "streaks" | "leagues" | "nudges" | "comeback" | "weekly";
+export interface TopicPreference {
+  /** Off: nothing is recorded for this topic at all. */
+  enabled: boolean;
+  push: boolean;
+  email: boolean;
+}
+export interface NotificationPreferences {
+  /** Switches for a whole group of topics. */
+  reminders: boolean;
+  progress: boolean;
+  /** Every optional email; off means only security notices are emailed. */
+  emailReminders: boolean;
+  topics: Record<NotificationTopic, TopicPreference>;
+  /** Local hours reminders may arrive in: from 0–23, to 1–24. */
+  reminderHours: { from: number; to: number };
+}
+/** A change to notification preferences, as PATCH /me/preferences takes it: only what's changing. */
+export interface NotificationPreferencesPatch {
+  notifyProgress?: boolean;
+  notifyReminders?: boolean;
+  notifyEmailReminders?: boolean;
+  notificationTopics?: Partial<Record<NotificationTopic, Partial<TopicPreference>>>;
+  reminderHours?: { from: number; to: number };
 }
 
 export interface AccountSettings {

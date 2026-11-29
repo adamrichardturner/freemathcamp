@@ -132,7 +132,7 @@ export const UserRepositoryLive = repo(UserRepository, (run) => ({
     run((db) =>
       db.updateTable("users").set({ notify_email_reminders: false }).where("email_unsubscribe_token", "=", token).returningAll().executeTakeFirst(),
     ),
-  updatePreferences: (id, { dailyGoal, learningMode, timezone, notifyReminders, notifyProgress, notifyEmailReminders, leagueOptIn }) =>
+  updatePreferences: (id, { dailyGoal, learningMode, timezone, notifyReminders, notifyProgress, notifyEmailReminders, notificationTopics, reminderHours, leagueOptIn }) =>
     run((db) =>
       db
         .updateTable("users")
@@ -143,6 +143,8 @@ export const UserRepositoryLive = repo(UserRepository, (run) => ({
           ...(notifyReminders !== undefined && { notify_reminders: notifyReminders }),
           ...(notifyProgress !== undefined && { notify_progress: notifyProgress }),
           ...(notifyEmailReminders !== undefined && { notify_email_reminders: notifyEmailReminders }),
+          ...(notificationTopics && { notification_topics: JSON.stringify(notificationTopics) }),
+          ...(reminderHours && { reminder_hour_from: reminderHours.from, reminder_hour_to: reminderHours.to }),
           ...(leagueOptIn !== undefined && { league_opt_in: leagueOptIn }),
         })
         .where("id", "=", id)
@@ -270,7 +272,7 @@ export const AccountRepositoryLive = repo(AccountRepository, (run) => ({
   exportData: (userId) =>
     run(async (db) => {
       const [account, linkedAccounts, progress, sessions, results, attempts, events, notifications, pushDevices, visits] = await Promise.all([
-        db.selectFrom("users").select(["id", "email", "display_name", "avatar_url", "email_verified_at", "daily_goal", "learning_mode", "onboarded_at", "timezone", "notify_reminders", "notify_progress", "notify_email_reminders", "created_at", "last_active_at"]).where("id", "=", userId).executeTakeFirst(),
+        db.selectFrom("users").select(["id", "email", "display_name", "avatar_url", "email_verified_at", "daily_goal", "learning_mode", "onboarded_at", "timezone", "notify_reminders", "notify_progress", "notify_email_reminders", "notification_topics", "reminder_hour_from", "reminder_hour_to", "created_at", "last_active_at"]).where("id", "=", userId).executeTakeFirst(),
         db.selectFrom("oauth_accounts").select(["provider", "email", "created_at"]).where("user_id", "=", userId).execute(),
         db.selectFrom("exercise_progress").selectAll().where("user_id", "=", userId).execute(),
         db.selectFrom("practice_sessions").selectAll().where("user_id", "=", userId).orderBy("started_at").execute(),
@@ -531,6 +533,7 @@ export const NotificationRepositoryLive = repo(NotificationRepository, (run) => 
           href: draft.href ?? null,
           data: JSON.stringify(draft.data ?? {}),
           dedupe_key: draft.dedupeKey ?? null,
+          push_status: draft.push ? "pending" : "skipped",
           email_status: draft.email ? "pending" : "skipped",
         })
         .onConflict((oc) => oc.columns(["user_id", "dedupe_key"]).where("dedupe_key", "is not", null).doNothing())

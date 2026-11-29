@@ -95,7 +95,8 @@ export const passwordResetEmail = ({ name, link: href, origin }: { name: string;
 
 /**
  * The email copy of a notification. Security notices explain why they can't be
- * switched off; reminders carry an unsubscribe link (and List-Unsubscribe headers).
+ * switched off; everything else carries an unsubscribe link (and List-Unsubscribe
+ * headers) and names the setting that sent it.
  */
 export const notificationEmail = ({
   name,
@@ -103,6 +104,7 @@ export const notificationEmail = ({
   body,
   link: href,
   kind,
+  topic,
   unsubscribe,
   oneClickUnsubscribe,
   settings,
@@ -112,7 +114,9 @@ export const notificationEmail = ({
   title: string;
   body: string;
   link: string;
-  kind: "security" | "reminder";
+  kind: "security" | "optional";
+  /** The setting that sent an optional email, e.g. "weekly summary". */
+  topic?: string;
   /** A page asking to confirm (safe from link scanners). */
   unsubscribe?: string;
   /** RFC 8058 one-click endpoint that mail apps POST to. */
@@ -124,8 +128,8 @@ export const notificationEmail = ({
   const reason =
     kind === "security"
       ? "This is a security notice about your FreeMathCamp account, so we always send it."
-      : "You're receiving this because reminder emails are switched on for your account.";
-  const links = [...(unsubscribe ? [{ label: "Unsubscribe from reminders", href: unsubscribe }] : []), { label: "Notification settings", href: settings }];
+      : `You're receiving this because ${topic ?? "reminder"} emails are switched on for your account.`;
+  const links = [...(unsubscribe ? [{ label: "Unsubscribe from all optional emails", href: unsubscribe }] : []), { label: "Notification settings", href: settings }];
   return {
     subject: title,
     text: `${greeting}\n\n${body}\n\n${href}\n\n${signOff}\n\n${reason}\n${links.map((l) => `${l.label}: ${l.href}`).join("\n")}`,

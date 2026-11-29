@@ -1,12 +1,13 @@
 import { courses } from "@fmc/curriculum";
 import { Effect } from "effect";
 import { AppConfig } from "../config/config";
-import { localClock, isValidTimeZone, planReminder, SEND_WINDOW } from "../domain/reminders";
+import { resolveTopics, TOPIC_EMAIL_LABEL, topicOf, type NotificationKind } from "../domain/notifications";
+import { inReminderWindow, localClock, isValidTimeZone, planReminder } from "../domain/reminders";
 import { notificationEmail } from "../infrastructure/email/templates";
 import type { Notification } from "../infrastructure/db/schema";
 import { streaks } from "./analytics";
 import { learnerQueues } from "./learning";
-import { notify } from "./notifications";
+import { channelsFor, notify } from "./notifications";
 import {
   AnalyticsRepository,
   EmailSender,
@@ -65,8 +66,9 @@ export const deliverPendingPush = Effect.gen(function* () {
 });
 
 /**
- * Drains the email outbox. Security notices always go out; reminders are
- * dropped if the learner already read them in the app or turned emails off.
+ * Drains the email outbox. Security notices always go out; optional emails are
+ * dropped if the learner already read them in the app or has since turned that
+ * email (or all optional email) off.
  */
 export const deliverPendingEmail = Effect.gen(function* () {
   const repo = yield* NotificationRepository;
@@ -78,18 +80,20 @@ export const deliverPendingEmail = Effect.gen(function* () {
   const deliver = (n: Notification) =>
     Effect.gen(function* () {
       const user = yield* users.findById(n.user_id);
-      const reminder = n.category === "reminder";
-      const stale = Date.now() - n.created_at.getTime() > (reminder ? 12 : 48) * 3_600_000;
-      if (!user || stale || (reminder && (n.read_at || n.dismissed_at || !user.notify_email_reminders))) return yield* repo.finishEmail(n.id, "skipped");
-      const unsubscribe = reminder ? `${webOrigin}/unsubscribe?token=${user.email_unsubscribe_token}` : undefined;
+      const topic = topicOf(n.kind as NotificationKind);
+      const optional = n.category !== "account";
+      const stale = Date.now() - n.created_at.getTime() > (optional ? 12 : 48) * 3_600_000;
+      if (!user || stale || (optional && (n.read_at || n.dismissed_at || !channelsFor(user, n.kind as NotificationKind)?.email))) return yield* repo.finishEmail(n.id, "skipped");
+      const unsubscribe = optional ? `${webOrigin}/unsubscribe?token=${user.email_unsubscribe_token}` : undefined;
       const email = notificationEmail({
         name: user.display_name,
         title: n.title,
         body: n.body,
         link: `${webOrigin}${n.href ?? "/learn"}`,
-        kind: reminder ? "reminder" : "security",
+        kind: optional ? "optional" : "security",
+        ...(topic && { topic: TOPIC_EMAIL_LABEL[topic] }),
         unsubscribe,
-        oneClickUnsubscribe: reminder ? `${webOrigin}/api/email/unsubscribe?token=${user.email_unsubscribe_token}` : undefined,
+        oneClickUnsubscribe: optional ? `${webOrigin}/api/email/unsubscribe?token=${user.email_unsubscribe_token}` : undefined,
         settings: `${webOrigin}/settings#notifications`,
         origin: webOrigin,
       });
@@ -120,7 +124,11 @@ export const runReminders = (now = new Date()) =>
     for (const { user, lastPracticedAt } of candidates) {
       const timeZone = isValidTimeZone(user.timezone) ? user.timezone : "UTC";
       const clock = localClock(now, timeZone);
-      if (clock.hour < SEND_WINDOW.from || clock.hour >= SEND_WINDOW.to) continue;
+      const window = { from: user.reminder_hour_from, to: user.reminder_hour_to };
+      if (!inReminderWindow(clock.hour, window)) continue;
+      const topics = resolveTopics(user.notification_topics);
+      const disabled = (["weekly", "nudges", "comeback"] as const).filter((t) => !topics[t].enabled);
+      if (disabled.length === 3) continue;
 
       const result = yield* Effect.gen(function* () {
         const remindersToday = yield* notifications.countSince(user.id, "reminder", clock.dayStart);
@@ -144,6 +152,8 @@ export const runReminders = (now = new Date()) =>
           masteredThisWeek: week.mastered,
           nextLesson: next ? { id: next.id, title: next.title } : null,
           remindersToday,
+          window,
+          disabled,
         });
         return draft ? !!(yield* notify(user, draft)) : false;
       }).pipe(Effect.catchAll((e) => Effect.as(Effect.logWarning(`reminders for ${user.id} failed`, e), false)));

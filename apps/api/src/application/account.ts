@@ -6,9 +6,9 @@ import { revokeAppleToken } from "../infrastructure/oauth/apple";
 import { PasswordHasher } from "../infrastructure/security/password";
 import { hashToken } from "../infrastructure/security/tokens";
 import { checkUsername, toPublicUser } from "./auth";
-import { notices } from "../domain/notifications";
+import { mergeTopics, notices } from "../domain/notifications";
 import { notifySafely } from "./notifications";
-import { isValidTimeZone } from "../domain/reminders";
+import { isValidReminderWindow, isValidTimeZone } from "../domain/reminders";
 import { isReservedUsername } from "../domain/leagues";
 import { AccountRepository, NotificationRepository, SessionRepository, UserRepository, type UserPreferencesPatch } from "./ports";
 
@@ -73,7 +73,10 @@ export const updatePreferences = (user: User, prefs: UserPreferencesPatch) =>
   Effect.gen(function* () {
     if (Object.values(prefs).every((v) => v === undefined)) return toPublicUser(user);
     if (prefs.timezone !== undefined && !isValidTimeZone(prefs.timezone)) return yield* Effect.fail(new ValidationError({ message: "Unknown time zone." }));
-    const updated = yield* Effect.flatMap(UserRepository, (u) => u.updatePreferences(user.id, prefs));
+    if (prefs.reminderHours && !isValidReminderWindow(prefs.reminderHours)) return yield* Effect.fail(new ValidationError({ message: "Reminder hours must end after they start." }));
+    // Only what changed is sent, so it's folded into what the learner already chose.
+    const notificationTopics = prefs.notificationTopics && mergeTopics(user.notification_topics, prefs.notificationTopics);
+    const updated = yield* Effect.flatMap(UserRepository, (u) => u.updatePreferences(user.id, { ...prefs, notificationTopics }));
     if (prefs.learningMode && prefs.learningMode !== user.learning_mode) yield* Effect.flatMap(AccountRepository, (a) => a.recordEvent(user.id, "mode_changed"));
     return toPublicUser(updated);
   });
