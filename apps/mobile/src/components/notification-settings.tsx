@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, Switch, View } from "react-native";
 import { api, type AccountSettings, type NotificationPreferences, type NotificationPreferencesPatch, type User } from "@/lib/api";
 import { useAutosave, type AutosaveStatus } from "@/lib/debounce";
 import { DEFAULT_REMINDER_HOURS, emailedTopics, hourLabel, mergePatch, missedReminders, TOPIC_GROUPS, TOPICS, withPending, type TopicGroup } from "@/lib/notification-prefs";
@@ -79,26 +79,42 @@ function SaveStatus({ status }: { status: AutosaveStatus }) {
 }
 
 function PushGroup({ status }: { status: AutosaveStatus }) {
-  const [push, setPush] = useState<boolean | null>(null);
-  useEffect(() => void pushPermission().then((s) => setPush(s === "granted")), []);
+  // What's known to be true, and what the switch shows while a change is still being made.
+  const [push, setPush] = useState(false);
+  const [target, setTarget] = useState<boolean | null>(null);
+  useEffect(() => {
+    void pushPermission()
+      .then((s) => setPush(s === "granted"))
+      .catch(() => {});
+  }, []);
   const togglePush = async (on: boolean) => {
-    if (on) {
-      const ok = await registerPush({ ask: true }).catch(() => false);
-      if (!ok) {
-        Alert.alert("Notifications are off", "Turn on notifications for FreeMathCamp in iOS Settings to get reminders and milestones.", [
-          { text: "Not now", style: "cancel" },
-          { text: "Open Settings", onPress: () => void Linking.openSettings() },
-        ]);
+    if (target !== null) return;
+    // The switch moves straight away and settles once iOS and the API have answered.
+    setTarget(on);
+    try {
+      if (on) {
+        // No time limit here: the learner may be reading iOS's permission prompt.
+        const ok = await registerPush({ ask: true });
+        setPush(ok);
+        if (!ok)
+          Alert.alert("Notifications are off", "Turn on notifications for FreeMathCamp in iOS Settings to get reminders and milestones.", [
+            { text: "Not now", style: "cancel" },
+            { text: "Open Settings", onPress: () => void Linking.openSettings() },
+          ]);
+      } else {
+        setPush(false);
+        await unregisterPush().catch(() => {});
       }
-      setPush(ok);
-    } else {
-      await unregisterPush().catch(() => {});
+    } catch (e) {
       setPush(false);
+      toast.error(e, `Couldn't turn on push for this ${DEVICE}. Check your connection and try again.`);
+    } finally {
+      setTarget(null);
     }
   };
   return (
     <Group title="Notifications" aside={<SaveStatus status={status} />} footer="Turn push on separately on each device you use. What gets pushed is chosen below, once for all of them.">
-      <ToggleRow icon="bell.badge.fill" title={`Push on this ${DEVICE}`} value={!!push} onChange={(on) => void togglePush(on)} disabled={push === null} />
+      <ToggleRow icon="bell.badge.fill" title={`Push on this ${DEVICE}`} subtitle={target === true ? "Turning on…" : (target ?? push) ? "On: alerts arrive on this device" : "Off: nothing is pushed to this device"} value={target ?? push} onChange={(on) => void togglePush(on)} />
     </Group>
   );
 }
@@ -122,33 +138,40 @@ function EmailGroup({ user, prefs, change }: { user: User; prefs: NotificationPr
 }
 
 function TopicGroupCard({ group, prefs, change }: { group: (typeof TOPIC_GROUPS)[number]; prefs: NotificationPreferences; change: Change }) {
+  const { c: theme } = useTheme();
   const on = prefs[group.id];
   const topics = TOPICS.filter((t) => t.group === group.id);
   return (
     <Group
-      {...(group.id === "progress" && { title: "What you're told about" })}
+      title={group.id === "progress" ? "Progress" : "Reminders"}
       footer={group.id === "progress" ? "Account and security notices are always on, in the app, on push and by email." : undefined}
     >
-      <ToggleRow {...GROUP_ICONS[group.id]} title={group.title} subtitle={on ? group.description : "Off: nothing in this group is sent. Your choices are kept."} value={on} onChange={(c) => change({ [group.pref]: c })} />
+      <ToggleRow {...GROUP_ICONS[group.id]} title={group.title} subtitle={on ? group.description : "Off. Your choices below are kept."} value={on} onChange={(c) => change({ [group.pref]: c })} />
       {topics.map((t) => {
         const p = prefs.topics[t.id];
         const set = (c: Partial<typeof p>) => change({ notificationTopics: { [t.id]: c } });
         const live = on && p.enabled;
         return (
-          <View key={t.id} style={{ opacity: on ? 1 : 0.5 }}>
+          <View key={t.id} style={{ opacity: on ? 1 : 0.55 }}>
             <Separator inset={16} />
-            {/* Title on the left with its channels beside it where there's room (iPad, the open Duo); they wrap beneath on a phone. */}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: 16, rowGap: 8, paddingVertical: 11, paddingHorizontal: 16 }}>
-              <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 220, minWidth: 0, gap: 1 }}>
-                <Text weight="medium">{t.title}</Text>
-                <Text variant="caption" muted>
-                  {t.description}
-                </Text>
+            {/* One full-width row per topic: its switch turns it on (it then shows in the app), and the chips beneath add push and email. */}
+            <View style={{ paddingVertical: 12, paddingHorizontal: 16, gap: 10 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text weight="medium">{t.title}</Text>
+                  <Text variant="caption" muted>
+                    {t.description}
+                  </Text>
+                </View>
+                <Switch value={p.enabled} onValueChange={(c) => set({ enabled: c })} disabled={!on} trackColor={{ true: theme.primary }} accessibilityLabel={t.title} />
               </View>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                <Channel label="In app" topic={t.title} checked={live} disabled={!on} onChange={(c) => set({ enabled: c })} />
-                <Channel label="Push" topic={t.title} checked={live && p.push} disabled={!live} onChange={(c) => set({ push: c })} />
-                {t.email && <Channel label="Email" topic={t.title} checked={live && p.email && prefs.emailReminders} disabled={!live || !prefs.emailReminders} onChange={(c) => set({ email: c })} />}
+              {/* Always there, so nothing below jumps when a switch flips; an off topic keeps its choices, dimmed. */}
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Text variant="caption" muted>
+                  Also send by
+                </Text>
+                <Channel label="Push" topic={t.title} checked={p.push} disabled={!live} onChange={(c) => set({ push: c })} />
+                {t.email && <Channel label="Email" topic={t.title} checked={p.email && prefs.emailReminders} disabled={!live || !prefs.emailReminders} onChange={(c) => set({ email: c })} />}
               </View>
             </View>
           </View>
@@ -159,7 +182,7 @@ function TopicGroupCard({ group, prefs, change }: { group: (typeof TOPIC_GROUPS)
 }
 
 /** One channel of one topic, as a chip that's filled when on. Tall enough to tap, and announced as a switch. */
-function Channel({ label, topic, checked, disabled, onChange }: { label: string; topic: string; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
+function Channel({ label, topic, checked, disabled = false, onChange }: { label: string; topic: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
   const { c } = useTheme();
   return (
     <Pressable
@@ -167,7 +190,7 @@ function Channel({ label, topic, checked, disabled, onChange }: { label: string;
       accessibilityLabel={`${topic}: ${label.toLowerCase()}`}
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
-      hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
       onPress={() => onChange(!checked)}
       style={({ pressed }) => ({
         flexDirection: "row",
@@ -239,12 +262,9 @@ function ReminderHours({ user, prefs, change }: { user: User; prefs: Notificatio
       <Row leading={<IconChip name="sunrise.fill" size={30} tone="warning" />} title="From" subtitle={hourLabel(from)} disabled={off} right={stepper("Start", from, 0, to - 1, (h) => set({ from: h, to }))} chevron={false} />
       <Separator inset={58} />
       <Row leading={<IconChip name="moon.fill" size={30} tone="chart4" />} title="Until" subtitle={hourLabel(to)} disabled={off} right={stepper("End", to, from + 1, 24, (h) => set({ from, to: h }))} chevron={false} />
-      {!isDefault && (
-        <>
-          <Separator inset={58} />
-          <Row leading={<IconChip name="arrow.counterclockwise" size={30} tone="muted" />} title="Reset to default" subtitle={`${hourLabel(DEFAULT_REMINDER_HOURS.from)} to ${hourLabel(DEFAULT_REMINDER_HOURS.to)}`} disabled={off} onPress={() => set({ ...DEFAULT_REMINDER_HOURS })} chevron={false} />
-        </>
-      )}
+      <Separator inset={58} />
+      {/* Always there (dimmed when there's nothing to reset), so the card doesn't change height as the hours change. */}
+      <Row leading={<IconChip name="arrow.counterclockwise" size={30} tone="muted" />} title="Reset to default" subtitle={`${hourLabel(DEFAULT_REMINDER_HOURS.from)} to ${hourLabel(DEFAULT_REMINDER_HOURS.to)}`} disabled={off || isDefault} onPress={() => set({ ...DEFAULT_REMINDER_HOURS })} chevron={false} />
     </Group>
   );
 }

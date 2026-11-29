@@ -13,6 +13,15 @@ Notifications.setNotificationHandler({
 
 let registered: string | null = null;
 
+/**
+ * This device's APNs token. Apple never answers on a simulator or with no
+ * connection, so give up after a while rather than leave the caller waiting.
+ */
+const deviceToken = async () => {
+  const { data } = await Promise.race([Notifications.getDevicePushTokenAsync(), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("No push token from Apple")), 12_000))]);
+  return String(data).toLowerCase();
+};
+
 export const pushPermission = async () => (await Notifications.getPermissionsAsync()).status;
 
 /** Asks once (if `ask`), then sends this device's token to the API. Safe to call on every launch. */
@@ -20,8 +29,7 @@ export async function registerPush({ ask }: { ask: boolean }) {
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== "granted" && ask) status = (await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true } })).status;
   if (status !== "granted") return false;
-  const { data } = await Notifications.getDevicePushTokenAsync();
-  const token = String(data).toLowerCase();
+  const token = await deviceToken();
   if (registered !== token) {
     await api.post("/me/push/subscriptions", { platform: "ios", token });
     registered = token;
@@ -32,7 +40,7 @@ export async function registerPush({ ask }: { ask: boolean }) {
 /** Stops pushes to this device, on sign-out or when the learner turns them off. */
 export async function unregisterPush() {
   let token = registered;
-  if (!token && (await pushPermission()) === "granted") token = String((await Notifications.getDevicePushTokenAsync()).data).toLowerCase();
+  if (!token && (await pushPermission()) === "granted") token = await deviceToken().catch(() => null);
   registered = null;
   if (token) await api.delete("/me/push/subscriptions", { token });
   await Notifications.setBadgeCountAsync(0).catch(() => {});
