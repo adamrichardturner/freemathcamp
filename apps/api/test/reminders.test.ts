@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { crossedMilestone, describeDevice, emailPolicy, PROBLEM_MILESTONES } from "../src/domain/notifications";
+import { channelsFor } from "../src/application/notifications";
+import { crossedMilestone, describeDevice, emailPolicy, mergeTopics, PROBLEM_MILESTONES, resolveTopics } from "../src/domain/notifications";
 import { localClock, planReminder, type ReminderSnapshot } from "../src/domain/reminders";
 
 const DAY = 86_400_000;
@@ -83,8 +84,53 @@ describe("notification helpers", () => {
 
   it("emails security notices always and re-engagement reminders optionally", () => {
     expect(emailPolicy("new_sign_in")).toBe("always");
-    expect(emailPolicy("reminder_inactive")).toBe("reminder");
+    expect(emailPolicy("reminder_inactive")).toBe("optional");
+    expect(emailPolicy("unit_mastered")).toBe("optional");
     expect(emailPolicy("reminder_streak")).toBeNull();
     expect(emailPolicy("lesson_mastered")).toBeNull();
+  });
+
+  it("keeps to the learner's own reminder hours and skips reminder topics they switched off", () => {
+    const lapsed = new Date(wed10.getTime() - 5 * DAY);
+    // 10:00 is outside a 12–20 window, and inside a 7–11 one.
+    expect(planReminder(snap({ lastPracticedAt: lapsed, window: { from: 12, to: 20 } }))).toBeNull();
+    expect(planReminder(snap({ now: new Date("2026-11-04T07:30:00Z"), lastPracticedAt: lapsed, window: { from: 7, to: 11 } }))?.kind).toBe("reminder_inactive");
+    // With daily nudges off, the come-back reminder takes the slot instead of nothing being sent.
+    expect(planReminder(snap({ reviewsDue: 4, lastPracticedAt: lapsed, disabled: ["nudges"] }))?.kind).toBe("reminder_inactive");
+    expect(planReminder(snap({ reviewsDue: 4, lastPracticedAt: lapsed, disabled: ["nudges", "comeback"] }))).toBeNull();
+    // A Monday summary still arrives when reminder hours start after noon.
+    const monday = { problemsThisWeek: 42, window: { from: 13, to: 20 } };
+    expect(planReminder(snap({ now: new Date("2026-11-02T13:30:00Z"), ...monday }))?.kind).toBe("weekly_summary");
+    expect(planReminder(snap({ now: new Date("2026-11-02T13:30:00Z"), ...monday, disabled: ["weekly"] }))).toBeNull();
+  });
+});
+
+describe("topic preferences", () => {
+  const user = { notify_progress: true, notify_reminders: true, notify_email_reminders: true, notification_topics: {} };
+
+  it("defaults every topic on, with email only where it was already sent", () => {
+    const topics = resolveTopics({});
+    expect(Object.values(topics).every((t) => t.enabled && t.push)).toBe(true);
+    expect(Object.entries(topics).filter(([, t]) => t.email).map(([id]) => id).sort()).toEqual(["comeback", "weekly"]);
+  });
+
+  it("merges a change into what's stored and never emails a topic that can't be", () => {
+    const stored = mergeTopics({ leagues: { push: false } }, { leagues: { email: true }, lessons: { email: true, enabled: false } });
+    expect(stored).toEqual({ leagues: { push: false, email: true }, lessons: { enabled: false } });
+    expect(resolveTopics(stored)).toMatchObject({ leagues: { enabled: true, push: false, email: true }, lessons: { enabled: false, email: false } });
+  });
+
+  it("chooses channels per topic, under the group and email switches", () => {
+    expect(channelsFor(user, "new_sign_in")).toEqual({ push: true, email: true });
+    expect(channelsFor(user, "welcome")).toEqual({ push: true, email: false });
+    expect(channelsFor(user, "weekly_summary")).toEqual({ push: true, email: true });
+    expect(channelsFor(user, "league_result")).toEqual({ push: true, email: false });
+    const tuned = { ...user, notification_topics: { leagues: { push: false, email: true }, streaks: { enabled: false } } };
+    expect(channelsFor(tuned, "league_result")).toEqual({ push: false, email: true });
+    expect(channelsFor(tuned, "streak_milestone")).toBeNull();
+    expect(channelsFor({ ...tuned, notify_email_reminders: false }, "league_result")).toEqual({ push: false, email: false });
+    expect(channelsFor({ ...tuned, notify_progress: false }, "league_result")).toBeNull();
+    // Security notices ignore every switch.
+    expect(channelsFor({ ...tuned, notify_email_reminders: false, notify_progress: false, notify_reminders: false }, "password_changed")).toEqual({ push: true, email: true });
   });
 });

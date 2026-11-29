@@ -2,7 +2,8 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, BellRing, ChevronLeft, ChevronRight, Copy, KeyRound, Loader2, Monitor, Search, Smartphone, Tablet } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
+import { useDebouncedValue } from "@/hooks/debounce";
 import { toast } from "sonner";
 import { ConfirmDialog, PasswordInput, passwordProblem } from "@/components/settings/settings-view";
 import { Field } from "@/components/settings/settings-ui";
@@ -73,10 +74,11 @@ export function AdminUsers() {
   const [page, setPage] = useState(1);
   const [platform, setPlatform] = useState<PlatformFilter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
-  const q = useDeferredValue(query.trim());
+  // Each search is a request, so wait for typing to pause.
+  const q = useDebouncedValue(query.trim());
   const { data, isPlaceholderData, isError } = useQuery({
     queryKey: adminKeys.users(q, page, platform),
-    queryFn: () => api.get<AdminUserPage>(`/admin/users?${new URLSearchParams({ q, platform, page: String(page), pageSize: String(PAGE_SIZE) })}`),
+    queryFn: ({ signal }) => api.get<AdminUserPage>(`/admin/users?${new URLSearchParams({ q, platform, page: String(page), pageSize: String(PAGE_SIZE) })}`, { signal }),
     placeholderData: keepPreviousData,
   });
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;

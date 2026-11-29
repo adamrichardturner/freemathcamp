@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, Download, Eye, EyeOff, Laptop, Loader2, Monitor, Moon, ShieldCheck, Sun, TriangleAlert, Trophy, Volume2 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { UserAvatar } from "@/components/app/user-menu";
 import { LearningModeSwitch } from "@/components/course/learning-mode";
@@ -22,7 +22,7 @@ import { COURSE_ID } from "@/lib/course";
 import { hardNavigate } from "@/lib/navigation";
 import { playSound, setSoundEffectsEnabled, useSoundEffects } from "@/lib/sound";
 import { cn } from "@/lib/utils";
-import { Field, SettingRow, SettingsCard } from "./settings-ui";
+import { Field, Section, SettingRow, SettingsCard } from "./settings-ui";
 
 const SECTIONS = [
   { id: "profile", label: "Profile" },
@@ -69,16 +69,27 @@ function SettingsSkeleton() {
 }
 
 function SettingsBody({ data }: { data: AccountSettings }) {
+  const active = useActiveSection();
+  // Links such as /settings#notifications (from emails) arrive before the sections exist, so go there once they do.
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
   return (
     <div className="space-y-8">
       <header>
         <h1 className="font-display text-4xl sm:text-5xl">Settings</h1>
-        <p className="mt-1 text-muted-foreground">Manage your profile, learning preferences, security and data.</p>
+        <p className="mt-1 text-muted-foreground">Manage your profile, learning preferences, notifications, security and data.</p>
       </header>
       <div className="grid gap-8 lg:grid-cols-[180px_minmax(0,1fr)]">
-        <nav className="-mx-1 flex gap-1 overflow-x-auto [scrollbar-width:none] lg:sticky lg:top-20 lg:mx-0 lg:flex-col lg:self-start">
+        <nav aria-label="Settings sections" className="-mx-1 flex gap-1 overflow-x-auto [scrollbar-width:none] lg:sticky lg:top-20 lg:mx-0 lg:flex-col lg:self-start">
           {SECTIONS.map((s) => (
-            <a key={s.id} href={`#${s.id}`} className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+            <a
+              key={s.id}
+              href={`#${s.id}`}
+              aria-current={active === s.id ? "true" : undefined}
+              className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current]:bg-muted aria-[current]:text-foreground"
+            >
               {s.label}
             </a>
           ))}
@@ -96,9 +107,7 @@ function SettingsBody({ data }: { data: AccountSettings }) {
             <AppearanceCard />
             <SoundCard />
           </Section>
-          <Section id="notifications" title="Notifications">
-            <NotificationSettings user={data.user} />
-          </Section>
+          <NotificationSettings user={data.user} />
           <Section id="security" title="Security">
             <PasswordCard user={data.user} />
             <SessionsCard settings={data} />
@@ -114,13 +123,30 @@ function SettingsBody({ data }: { data: AccountSettings }) {
   );
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
-  return (
-    <section id={id} className="scroll-mt-24 space-y-4">
-      <h2 className="text-sm font-semibold tracking-wider text-muted-foreground uppercase">{title}</h2>
-      {children}
-    </section>
-  );
+/** The section nearest the top of the viewport, so the nav can show where you are. */
+function useActiveSection() {
+  const [active, setActive] = useState<string>(SECTIONS[0].id);
+  useEffect(() => {
+    const visible = new Set<string>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) visible.add(e.target.id);
+          else visible.delete(e.target.id);
+        }
+        const first = SECTIONS.find((s) => visible.has(s.id));
+        if (first) setActive(first.id);
+      },
+      // A band below the sticky header: a section is "current" while it crosses it.
+      { rootMargin: "-96px 0px -55% 0px" },
+    );
+    for (const s of SECTIONS) {
+      const el = document.getElementById(s.id);
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, []);
+  return active;
 }
 
 /* ---------------- Profile ---------------- */
