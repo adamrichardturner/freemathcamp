@@ -48,6 +48,10 @@ jobs:
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
+      # Apple rejects a build whose version is already approved, so move version.json
+      # past the App Store's. EAS uploads the working tree, so no commit is needed.
+      - name: Pick a version the App Store will accept
+        run: pnpm version:resolve
       # Signing credentials and the App Store Connect API key live on EAS; the build
       # number increments remotely (eas.json: appVersionSource remote, autoIncrement).
       - name: Build on EAS and submit to TestFlight
