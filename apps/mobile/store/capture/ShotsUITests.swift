@@ -33,7 +33,11 @@ final class ShotsUITests: XCTestCase {
     let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
     for _ in 0..<30 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
     row.tap()
-    settle(6)
+    // The lesson's body is web content that loads after the screen opens (slowly on a
+    // busy Mac): wait for its text, not just a fixed time.
+    let deadline = Date().addingTimeInterval(40)
+    while Date() < deadline && app.webViews.staticTexts.count < 6 { settle(1) }
+    settle(5)
     // The top of the lesson: its title, the idea in a sentence and the first visual.
     shot("lesson")
   }
