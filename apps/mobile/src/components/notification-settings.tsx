@@ -29,17 +29,22 @@ type Change = (patch: NotificationPreferencesPatch) => void;
  */
 export function NotificationSettings({ user }: { user: User }) {
   const qc = useQueryClient();
+  /** The last save's answer, and the cached value it's about to replace. */
+  const [saved, setSaved] = useState<{ replaces: NotificationPreferences; value: NotificationPreferences } | null>(null);
   const autosave = useAutosave<NotificationPreferencesPatch, { user: User }>({
     save: (patch) => api.patch<{ user: User }>("/me/preferences", patch),
     merge: mergePatch,
     // Only the notification preferences are taken from the answer, so an edit elsewhere on the screen isn't overwritten.
     onSaved: ({ user: u }) => {
+      setSaved({ replaces: user.notifications, value: u.notifications });
       qc.setQueryData<User | null>(keys.me, (me) => me && { ...me, notifications: u.notifications });
       qc.setQueryData<AccountSettings>(keys.settings, (s) => s && { ...s, user: { ...s.user, notifications: u.notifications } });
     },
     onError: (e) => toast.error(e, "Couldn't save your notification settings. Your last changes were undone."),
   });
-  const prefs = withPending(user.notifications, autosave.pending);
+  // The cache tells this screen about a save a moment after the pending changes are cleared; until it
+  // does, show the answer itself, so a switch never falls back to its old position for a frame.
+  const prefs = withPending(saved?.replaces === user.notifications ? saved.value : user.notifications, autosave.pending);
 
   return (
     <>
@@ -114,7 +119,7 @@ function PushGroup({ status }: { status: AutosaveStatus }) {
   };
   return (
     <Group title="Notifications" aside={<SaveStatus status={status} />} footer="Turn push on separately on each device you use. What gets pushed is chosen below, once for all of them.">
-      <ToggleRow icon="bell.badge.fill" title={`Push on this ${DEVICE}`} subtitle={target === true ? "Turning on…" : (target ?? push) ? "On: alerts arrive on this device" : "Off: nothing is pushed to this device"} value={target ?? push} onChange={(on) => void togglePush(on)} />
+      <ToggleRow icon="bell.badge.fill" title={`Push on this ${DEVICE}`} subtitle={target === true ? "Turning on…" : (target ?? push) ? "On for this device" : "Off for this device"} value={target ?? push} onChange={(on) => void togglePush(on)} />
     </Group>
   );
 }
@@ -128,6 +133,7 @@ function EmailGroup({ user, prefs, change }: { user: User; prefs: NotificationPr
         tone="info"
         title="Optional emails"
         subtitle={!prefs.emailReminders ? "Off: only security emails are sent. Your choices are kept." : chosen.length ? `On for: ${chosen.map((t) => t.title.toLowerCase()).join(", ")}.` : "On, but no email is chosen below."}
+        subtitleLines={2}
         value={prefs.emailReminders}
         onChange={(on) => change({ notifyEmailReminders: on })}
       />
@@ -146,7 +152,7 @@ function TopicGroupCard({ group, prefs, change }: { group: (typeof TOPIC_GROUPS)
       title={group.id === "progress" ? "Progress" : "Reminders"}
       footer={group.id === "progress" ? "Account and security notices are always on, in the app, on push and by email." : undefined}
     >
-      <ToggleRow {...GROUP_ICONS[group.id]} title={group.title} subtitle={on ? group.description : "Off. Your choices below are kept."} value={on} onChange={(c) => change({ [group.pref]: c })} />
+      <ToggleRow {...GROUP_ICONS[group.id]} title={group.title} subtitle={group.description} value={on} onChange={(c) => change({ [group.pref]: c })} />
       {topics.map((t) => {
         const p = prefs.topics[t.id];
         const set = (c: Partial<typeof p>) => change({ notificationTopics: { [t.id]: c } });

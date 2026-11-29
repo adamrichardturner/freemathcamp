@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Appearance, Platform, Share, View, useColorScheme } from "react-native";
 import { MODE_META, useSetLearningMode } from "@/components/learning-mode";
 import { NotificationSettings } from "@/components/notification-settings";
-import { Group, ToggleRow } from "@/components/settings-ui";
+import { Group, ToggleRow, useOptimistic } from "@/components/settings-ui";
 import { Segmented } from "@/components/segmented";
 import { Button, Field, Icon, IconChip, Input, Row, Screen, Separator, Text } from "@/components/ui";
 import { UsernameField, useUsernameCheck } from "@/components/username-field";
@@ -165,9 +165,18 @@ function AppearanceGroup() {
 
 function Leagues({ user }: { user: User }) {
   const optIn = useLeagueOptIn();
+  const shown = useOptimistic(user.leagueOptIn);
   return (
     <Group title="Leagues" footer={`Others see only @${user.username ?? "your username"} and your XP.`}>
-      <ToggleRow icon="trophy.fill" title="Compete in weekly leagues" value={optIn.isPending ? !!optIn.variables : user.leagueOptIn} disabled={optIn.isPending} onChange={(on) => optIn.mutate(on)} />
+      <ToggleRow
+        icon="trophy.fill"
+        title="Compete in weekly leagues"
+        value={shown.value}
+        onChange={(on) => {
+          const settled = shown.show(on);
+          optIn.mutate(on, { onSettled: settled });
+        }}
+      />
     </Group>
   );
 }

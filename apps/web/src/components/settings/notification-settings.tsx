@@ -29,17 +29,22 @@ const GROUP_ICONS: Record<TopicGroup, ReactNode> = {
 
 export function NotificationSettings({ user }: { user: User }) {
   const qc = useQueryClient();
+  /** The last save's answer, and the cached value it's about to replace. */
+  const [saved, setSaved] = useState<{ replaces: NotificationPreferences; value: NotificationPreferences } | null>(null);
   const autosave = useAutosave<NotificationPreferencesPatch, { user: User }>({
     save: (patch) => api.patch<{ user: User }>("/me/preferences", patch, { keepalive: true }),
     merge: mergePatch,
     // Only the notification preferences are taken from the answer, so an edit elsewhere on the page isn't overwritten.
     onSaved: ({ user: u }) => {
+      setSaved({ replaces: user.notifications, value: u.notifications });
       qc.setQueryData<User | null>(keys.me, (me) => me && { ...me, notifications: u.notifications });
       qc.setQueryData<AccountSettings>(keys.settings, (s) => s && { ...s, user: { ...s.user, notifications: u.notifications } });
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Couldn't save your notification settings. Your last changes were undone."),
   });
-  const prefs = withPending(user.notifications, autosave.pending);
+  // The cache tells this page about a save a moment after the pending changes are cleared; until it
+  // does, show the answer itself, so a switch never falls back to its old position for a frame.
+  const prefs = withPending(saved?.replaces === user.notifications ? saved.value : user.notifications, autosave.pending);
 
   return (
     <Section id="notifications" title="Notifications" aside={<SaveStatus status={autosave.status} />}>
