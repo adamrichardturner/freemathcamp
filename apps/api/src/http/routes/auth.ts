@@ -24,7 +24,7 @@ import {
 
 const OAUTH_COOKIE = "fmc_oauth";
 
-const clientInfo = (req: Request) => ({ userAgent: req.get("user-agent") ?? null, ip: req.clientIp });
+const clientInfo = (req: Request) => ({ userAgent: req.get("user-agent") ?? null, ip: req.clientIp, platform: isNativeClient(req) ? ("ios" as const) : ("web" as const) });
 
 const readFlow = (raw: unknown): OAuthFlowState | null => {
   if (typeof raw !== "string" || raw.length > 1000) return null;

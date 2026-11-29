@@ -10,6 +10,7 @@
     "migrate": "tsx --env-file-if-exists=.env src/infrastructure/db/migrate.ts up",
     "migrate:down": "tsx --env-file-if-exists=.env src/infrastructure/db/migrate.ts down",
     "typecheck": "tsc --noEmit",
+    "emails": "tsx scripts/preview-emails.ts",
     "test": "vitest run"
   },
   "dependencies": {

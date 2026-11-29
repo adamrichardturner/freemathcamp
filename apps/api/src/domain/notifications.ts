@@ -94,7 +94,7 @@ export const notices = {
     title: "New sign-in to your account",
     body: `Someone signed in to your account on ${device}${ip ? ` (IP address ${ip})` : ""}. If this wasn't you, change your password and sign out of your other devices.`,
     href: "/settings#security",
-    data: { device },
+    data: { device, ...(ip && { ip }) },
   }),
   providerLinked: (provider: "google" | "apple"): NotificationDraft => {
     const name = provider === "google" ? "Google" : "Apple";

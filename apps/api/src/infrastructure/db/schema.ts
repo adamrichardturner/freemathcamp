@@ -1,4 +1,5 @@
 import type { LearningMode } from "@fmc/curriculum";
+import type { ClientPlatform, SignupMethod } from "../../domain/devices";
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "kysely";
 
 type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
@@ -28,6 +29,12 @@ export interface UsersTable {
   league_opt_in: Generated<boolean>;
   /** Index into TIERS in domain/leagues.ts. */
   league_tier: Generated<number>;
+  /** Where the account was created: the iOS app or the web. Null for accounts older than this column. */
+  signup_platform: ClientPlatform | null;
+  /** How the account was created. A password or another provider may have been added since. */
+  signup_method: SignupMethod | null;
+  /** The user agent of the request that created the account (see domain/devices.ts). */
+  signup_user_agent: string | null;
 }
 
 export type AccountEventKind = "name_changed" | "username_changed" | "password_changed" | "progress_reset" | "sessions_revoked" | "mode_changed";
