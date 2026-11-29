@@ -21,7 +21,10 @@ const main = Effect.gen(function* () {
     if (error) return yield* Effect.die(error);
   }
 
+  // Either Apple key names the team; with neither, the site's links simply open in the browser.
+  const appleTeamId = Option.getOrUndefined(Option.orElse(Option.map(config.appleSignInKey, (k) => k.teamId), () => Option.map(config.apns, (k) => k.teamId)));
   const app = createApp(runtime, {
+    appleApp: appleTeamId ? { teamId: appleTeamId, bundleId: config.appleBundleId } : undefined,
     webOrigin: config.webOrigin,
     secureCookies: config.env === "production",
     proxySecret: Option.getOrUndefined(Option.map(config.proxySecret, Redacted.value)),

@@ -37,8 +37,14 @@ const repo = <Tag, S>(tag: import("effect").Context.Tag<Tag, S>, make: (run: <A>
   );
 
 export const UserRepositoryLive = repo(UserRepository, (run) => ({
-  create: ({ email, displayName, username, passwordHash }) =>
-    run((db) => db.insertInto("users").values({ email, display_name: displayName, username, password_hash: passwordHash }).returningAll().executeTakeFirstOrThrow()).pipe(
+  create: ({ email, displayName, username, passwordHash, signup }) =>
+    run((db) =>
+      db
+        .insertInto("users")
+        .values({ email, display_name: displayName, username, password_hash: passwordHash, signup_platform: signup.platform, signup_method: "password", signup_user_agent: signup.userAgent })
+        .returningAll()
+        .executeTakeFirstOrThrow(),
+    ).pipe(
       Effect.catchIf(
         (e) => (e.cause as { code?: string })?.code === UNIQUE_VIOLATION,
         (e) =>
@@ -96,7 +102,7 @@ export const UserRepositoryLive = repo(UserRepository, (run) => ({
     run((db) =>
       db.selectFrom("oauth_accounts").select("refresh_token").where("user_id", "=", userId).where("provider", "=", provider).where("refresh_token", "is not", null).execute(),
     ).pipe(Effect.map((rows) => rows.map((r) => r.refresh_token!))),
-  upsertOAuthUser: ({ provider, providerUserId, email, displayName, avatarUrl }) =>
+  upsertOAuthUser: ({ provider, providerUserId, email, displayName, avatarUrl, signup }) =>
     run((db) =>
       db.transaction().execute(async (trx) => {
         // Only reached with a provider-verified email, which proves ownership.
@@ -116,7 +122,16 @@ export const UserRepositoryLive = repo(UserRepository, (run) => ({
           existing ??
           (await trx
             .insertInto("users")
-            .values({ email, display_name: displayName.slice(0, 60), password_hash: null, avatar_url: avatarUrl, email_verified_at: new Date() })
+            .values({
+              email,
+              display_name: displayName.slice(0, 60),
+              password_hash: null,
+              avatar_url: avatarUrl,
+              email_verified_at: new Date(),
+              signup_platform: signup.platform,
+              signup_method: provider,
+              signup_user_agent: signup.userAgent,
+            })
             .returningAll()
             .executeTakeFirstOrThrow());
         await trx
@@ -270,7 +285,7 @@ export const AccountRepositoryLive = repo(AccountRepository, (run) => ({
   exportData: (userId) =>
     run(async (db) => {
       const [account, linkedAccounts, progress, sessions, results, attempts, events, notifications, pushDevices, visits] = await Promise.all([
-        db.selectFrom("users").select(["id", "email", "display_name", "avatar_url", "email_verified_at", "daily_goal", "learning_mode", "onboarded_at", "timezone", "notify_reminders", "notify_progress", "notify_email_reminders", "created_at", "last_active_at"]).where("id", "=", userId).executeTakeFirst(),
+        db.selectFrom("users").select(["id", "email", "display_name", "avatar_url", "email_verified_at", "daily_goal", "learning_mode", "onboarded_at", "timezone", "notify_reminders", "notify_progress", "notify_email_reminders", "created_at", "last_active_at", "signup_platform", "signup_method", "signup_user_agent"]).where("id", "=", userId).executeTakeFirst(),
         db.selectFrom("oauth_accounts").select(["provider", "email", "created_at"]).where("user_id", "=", userId).execute(),
         db.selectFrom("exercise_progress").selectAll().where("user_id", "=", userId).execute(),
         db.selectFrom("practice_sessions").selectAll().where("user_id", "=", userId).orderBy("started_at").execute(),
@@ -903,6 +918,9 @@ export const LeagueRepositoryLive = repo(LeagueRepository, (run) => ({
     ),
 }));
 
+/** A session opened by the iOS app (see parseDevice in domain/devices.ts). */
+const IOS_AGENT = sql<boolean>`s.user_agent ~ '^FreeMathCamp/|CFNetwork'`;
+
 /** Columns for the admin's account list; per-row counts are correlated subqueries on indexed user_id. */
 const adminUserSelect = (db: import("kysely").Kysely<DB>, masteredAt: number) =>
   db
@@ -914,8 +932,16 @@ const adminUserSelect = (db: import("kysely").Kysely<DB>, masteredAt: number) =>
       "u.username",
       "u.avatar_url as avatarUrl",
       sql<boolean>`u.email_verified_at is not null`.as("emailVerified"),
+      "u.email_verified_at as emailVerifiedAt",
       sql<boolean>`u.password_hash is not null`.as("hasPassword"),
       sql<boolean>`exists (select 1 from oauth_accounts o where o.user_id = u.id and o.provider = 'google')`.as("google"),
+      sql<boolean>`exists (select 1 from oauth_accounts o where o.user_id = u.id and o.provider = 'apple')`.as("apple"),
+      "u.signup_platform as signupPlatform",
+      "u.signup_method as signupMethod",
+      "u.signup_user_agent as signupUserAgent",
+      sql<boolean>`exists (select 1 from sessions s where s.user_id = u.id and s.expires_at > now() and ${IOS_AGENT})`.as("usesIos"),
+      sql<boolean>`exists (select 1 from sessions s where s.user_id = u.id and s.expires_at > now() and not coalesce(${IOS_AGENT}, false))`.as("usesWeb"),
+      eb.selectFrom("push_subscriptions as ps").select(sql<number>`count(*)::int`.as("n")).whereRef("ps.user_id", "=", "u.id").as("pushDevices"),
       "u.learning_mode as learningMode",
       "u.created_at as createdAt",
       "u.last_active_at as lastActiveAt",
@@ -931,9 +957,16 @@ const adminUserSelect = (db: import("kysely").Kysely<DB>, masteredAt: number) =>
     ]);
 
 const toAdminUser = (
-  r: Omit<AdminUserRow, "problems" | "mastered" | "lastActiveAt" | "timeMs"> & { problems: number | null; mastered: number | null; lastActiveAt: Date | null; timeMs: string | null },
+  r: Omit<AdminUserRow, "problems" | "mastered" | "lastActiveAt" | "timeMs" | "pushDevices"> & {
+    problems: number | null;
+    mastered: number | null;
+    lastActiveAt: Date | null;
+    timeMs: string | null;
+    pushDevices: number | null;
+  },
 ): AdminUserRow => ({
   ...r,
+  pushDevices: r.pushDevices ?? 0,
   problems: r.problems ?? 0,
   mastered: r.mastered ?? 0,
   timeMs: Number(r.timeMs ?? 0),
@@ -943,7 +976,7 @@ export const AdminRepositoryLive = repo(AdminRepository, (run) => ({
   overview: (courseId, days, masteredAt) =>
     run(async (db) => {
       const since = sql<Date>`now() - make_interval(days => ${days})`;
-      const [totals, practice, daily, signIn, modes, levels, lessons, masteredCounts, leagues] = await Promise.all([
+      const [totals, practice, daily, signIn, modes, levels, lessons, masteredCounts, leagues, signupPlatforms, reach, push] = await Promise.all([
         db
           .selectFrom("users")
           .select([
@@ -981,10 +1014,19 @@ export const AdminRepositoryLive = repo(AdminRepository, (run) => ({
           .selectFrom("users as u")
           .select([
             sql<number>`count(*) filter (where u.password_hash is not null and o.user_id is null)::int`.as("password"),
-            sql<number>`count(*) filter (where u.password_hash is null and o.user_id is not null)::int`.as("google"),
-            sql<number>`count(*) filter (where u.password_hash is not null and o.user_id is not null)::int`.as("both"),
+            sql<number>`count(*) filter (where u.password_hash is null and o.google and not o.apple)::int`.as("google"),
+            sql<number>`count(*) filter (where u.password_hash is null and o.apple and not o.google)::int`.as("apple"),
+            sql<number>`count(*) filter (where o.user_id is not null and (u.password_hash is not null or (o.google and o.apple)))::int`.as("several"),
           ])
-          .leftJoin((eb) => eb.selectFrom("oauth_accounts").select("user_id").distinct().as("o"), (j) => j.onRef("o.user_id", "=", "u.id"))
+          .leftJoin(
+            (eb) =>
+              eb
+                .selectFrom("oauth_accounts")
+                .select(["user_id", sql<boolean>`bool_or(provider = 'google')`.as("google"), sql<boolean>`bool_or(provider = 'apple')`.as("apple")])
+                .groupBy("user_id")
+                .as("o"),
+            (j) => j.onRef("o.user_id", "=", "u.id"),
+          )
           .executeTakeFirstOrThrow(),
         db
           .selectFrom("users")
@@ -1024,11 +1066,35 @@ export const AdminRepositoryLive = repo(AdminRepository, (run) => ({
           .groupBy("league_tier")
           .orderBy("league_tier")
           .execute(),
+        db
+          .selectFrom("users")
+          .select([
+            sql<number>`count(*) filter (where signup_platform = 'web')::int`.as("web"),
+            sql<number>`count(*) filter (where signup_platform = 'ios')::int`.as("ios"),
+            sql<number>`count(*) filter (where signup_platform is null)::int`.as("unknown"),
+          ])
+          .executeTakeFirstOrThrow(),
+        sql<{ iosUsers: number; webUsers: number; bothUsers: number }>`
+          select count(*) filter (where ios and not web)::int as "iosUsers", count(*) filter (where web and not ios)::int as "webUsers", count(*) filter (where ios and web)::int as "bothUsers"
+          from (
+            select s.user_id, bool_or(coalesce(${IOS_AGENT}, false)) as ios, bool_or(not coalesce(${IOS_AGENT}, false)) as web
+            from sessions s where s.expires_at > now() group by s.user_id
+          ) t
+        `.execute(db),
+        db
+          .selectFrom("push_subscriptions")
+          .select([
+            sql<number>`count(distinct user_id) filter (where platform = 'ios')::int`.as("iosPush"),
+            sql<number>`count(distinct user_id) filter (where platform = 'web')::int`.as("webPush"),
+          ])
+          .executeTakeFirstOrThrow(),
       ]);
       return {
         totals: { ...totals, active7: practice.active7, active30: practice.active30, problems: practice.problems, cleanSolves: practice.cleanSolves, timeMs: Number(practice.timeMs), sessionsCompleted: practice.sessionsCompleted ?? 0 },
         daily: daily.rows,
         signIn,
+        signupPlatforms,
+        reach: { ...reach.rows[0]!, ...push },
         modes,
         levels,
         lessons,
@@ -1036,7 +1102,7 @@ export const AdminRepositoryLive = repo(AdminRepository, (run) => ({
         leagues,
       };
     }),
-  listUsers: ({ query, limit, offset, masteredAt }) =>
+  listUsers: ({ query, platform, limit, offset, masteredAt }) =>
     run(async (db) => {
       const q = query.trim();
       // Escape LIKE wildcards so a search for "_" or "%" is literal.
@@ -1047,11 +1113,45 @@ export const AdminRepositoryLive = repo(AdminRepository, (run) => ({
         rows = rows.where((eb) => eb.or([eb("u.email", "ilike", pattern), eb("u.display_name", "ilike", pattern), eb("u.username", "ilike", pattern)]));
         count = count.where((eb) => eb.or([eb("u.email", "ilike", pattern), eb("u.display_name", "ilike", pattern), eb("u.username", "ilike", pattern)]));
       }
+      if (platform === "unknown") {
+        rows = rows.where("u.signup_platform", "is", null);
+        count = count.where("u.signup_platform", "is", null);
+      } else if (platform !== "all") {
+        rows = rows.where("u.signup_platform", "=", platform);
+        count = count.where("u.signup_platform", "=", platform);
+      }
       const [users, total] = await Promise.all([rows.orderBy("u.created_at", "desc").orderBy("u.id").limit(limit).offset(offset).execute(), count.executeTakeFirstOrThrow()]);
       return { users: users.map(toAdminUser), total: total.n };
     }),
   findUser: (id, masteredAt) =>
     run((db) => adminUserSelect(db, masteredAt).where("u.id", "=", id).executeTakeFirst()).pipe(Effect.map((r) => r && toAdminUser(r))),
+  footprint: (userId) =>
+    run(async (db) => {
+      const [sessions, push, providers, events, notifications] = await Promise.all([
+        db
+          .selectFrom("sessions")
+          .select(["user_agent as userAgent", "ip", "created_at as createdAt", "last_seen_at as lastSeenAt", "expires_at as expiresAt"])
+          .where("user_id", "=", userId)
+          .where("expires_at", ">", new Date())
+          .orderBy("created_at", "desc")
+          .limit(20)
+          .execute(),
+        db
+          .selectFrom("push_subscriptions")
+          .select(["platform", "user_agent as userAgent", "created_at as createdAt", "last_success_at as lastSuccessAt", "failure_count as failureCount"])
+          .where("user_id", "=", userId)
+          .orderBy("created_at", "desc")
+          .execute(),
+        db.selectFrom("oauth_accounts").select(["provider", "email", "created_at as createdAt"]).where("user_id", "=", userId).orderBy("created_at").execute(),
+        db.selectFrom("account_events").select(["kind", "created_at as createdAt"]).where("user_id", "=", userId).orderBy("created_at", "desc").limit(20).execute(),
+        db
+          .selectFrom("notifications")
+          .select([sql<number>`count(*)::int`.as("total"), sql<number>`count(*) filter (where read_at is null and dismissed_at is null)::int`.as("unread")])
+          .where("user_id", "=", userId)
+          .executeTakeFirstOrThrow(),
+      ]);
+      return { sessions, push, providers, events, notifications };
+    }),
   deleteSessions: (userId) =>
     run((db) => db.deleteFrom("sessions").where("user_id", "=", userId).executeTakeFirst()).pipe(Effect.map((r) => Number(r.numDeletedRows))),
 }));

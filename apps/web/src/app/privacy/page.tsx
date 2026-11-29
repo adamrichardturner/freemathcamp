@@ -35,7 +35,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="7 November 2026"
+      updated="29 November 2026"
       sections={SECTIONS}
       lede={
         <>
@@ -119,7 +119,7 @@ export default function PrivacyPage() {
         </p>
         <LegalSubhead>Session</LegalSubhead>
         <p>
-          A signed-in browser holds a random token in an httpOnly cookie. We store a SHA-256 hash of that token, with an expiry 30 days ahead. The expiry slides forward while you use the course. With the session we store the IP address and a user-agent string, shortened, so we can show you a new sign-in and so you can sign other devices out. Signing out deletes that session on the server and removes the cookie.
+          A signed-in browser holds a random token in an httpOnly cookie. We store a SHA-256 hash of that token, with an expiry 30 days ahead. The expiry slides forward while you use the course. With the session we store the IP address and a user-agent string, shortened, so we can show you a new sign-in and so you can sign other devices out. The FreeMathCamp app’s user agent names the app version, the model of the device and its iOS version. When an account is created we also keep, with the account, whether that happened on the website or in the app, how (email, Google or Apple), and the user-agent string of that request, so we can see how people find the course and help with problems on a particular device. Signing out deletes that session on the server and removes the cookie.
         </p>
         <LegalSubhead>Connection data</LegalSubhead>
         <p>

@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const API_URL = process.env.API_URL ?? "http://127.0.0.1:4100";
 const PROXY_SECRET = process.env.PROXY_SECRET;
+/** Where iOS looks to learn which links the app opens; the API knows the app's id. */
+const APP_LINKS = "/.well-known/apple-app-site-association";
 const PROTECTED = ["/learn", "/progress", "/settings", "/notifications", "/leagues", "/admin"];
 
 /**
@@ -11,11 +13,15 @@ const PROTECTED = ["/learn", "/progress", "/settings", "/notifications", "/leagu
  *    shared secret and carries the visitor's IP, which the API trusts only
  *    when the signature matches — otherwise every learner would share the
  *    hosting platform's IP for rate limiting.
- * 2. Optimistically redirect signed-out visitors away from signed-in pages.
+ * 2. Serve the apple-app-site-association file from the API, so links to
+ *    lessons open in the iOS app when it's installed.
+ * 3. Optimistically redirect signed-out visitors away from signed-in pages.
  *    The API still authorises every request.
  */
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  if (pathname === APP_LINKS) return NextResponse.rewrite(new URL("/api/app-links/apple-app-site-association", API_URL));
 
   if (pathname.startsWith("/api/")) {
     const headers = new Headers(request.headers);
@@ -37,5 +43,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/learn/:path*", "/progress/:path*", "/settings/:path*", "/notifications/:path*", "/leagues/:path*", "/admin/:path*"],
+  matcher: ["/.well-known/apple-app-site-association", "/api/:path*", "/learn/:path*", "/progress/:path*", "/settings/:path*", "/notifications/:path*", "/leagues/:path*", "/admin/:path*"],
 };

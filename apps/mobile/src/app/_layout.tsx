@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider, focusManager, useQueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, type Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect } from "react";
@@ -10,7 +10,7 @@ import { Toaster } from "@/components/toaster";
 import { markInput, useActivityTracker, useTimezoneSync } from "@/lib/activity";
 import { ApiError, api, session, setUnauthorizedHandler, type User } from "@/lib/api";
 import { loadAppearance } from "@/lib/appearance";
-import { appHref } from "@/lib/links";
+import { appHref, pendingLink } from "@/lib/links";
 import { keys, switchUser, useApplyUser, useNotificationCounts, useSession } from "@/lib/queries";
 import { pushData, registerPush, setBadge, watchPushToken } from "@/lib/push";
 import { fonts, useTheme } from "@/lib/theme";
@@ -91,6 +91,13 @@ function App() {
     };
   }, [learner, qc]);
 
+  // A link that opened the app from cold (see +native-intent) goes on top of the home tab.
+  useEffect(() => {
+    if (!learner) return;
+    const path = pendingLink.take();
+    if (path) router.push(path as Href);
+  }, [learner]);
+
   useActivityTracker(learner ? user : null);
   const applyUser = useApplyUser();
   const syncZone = useCallback(
@@ -127,6 +134,7 @@ function App() {
         <Stack.Protected guard={signedIn && !learner}>
           <Stack.Screen name="setup" options={{ headerShown: false }} />
         </Stack.Protected>
+        <Stack.Screen name="verify-email" options={{ headerShown: false }} />
         <Stack.Protected guard={learner}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="lesson/[id]" options={{ title: "", headerTransparent: true, headerBlurEffect: scheme === "dark" ? "systemChromeMaterialDark" : "systemChromeMaterial" }} />
