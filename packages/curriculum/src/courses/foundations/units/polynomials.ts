@@ -173,7 +173,10 @@ export const polynomials: Unit = {
         tip("Signs: if $c > 0$, both numbers share $b$'s sign. If $c < 0$, they have opposite signs."),
       ],
       generate: (rng, level) => {
-        const p = rng.nonZero(-9, 9), q = rng.nonZero(-9, 9);
+        const p = rng.nonZero(-9, 9);
+        let q = rng.nonZero(-9, 9);
+        // Opposite numbers would make a difference of two squares, which has its own question below.
+        while (q === -p) q = rng.nonZero(-9, 9);
         if (level >= 2 && rng.chance(0.35)) {
           const k = rng.int(2, 12);
           return {

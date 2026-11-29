@@ -177,9 +177,10 @@ export const trigonometry: Unit = {
         const mag = special[ref]![fn];
         const answerTex = withSign(mag, negative);
         // Tempting wrong answers first (wrong sign, the other function's value), then anything else the function can equal.
+        // The fill-ins come in a fixed order so the same question always has the same options, and is recognised as a repeat.
         const partner = fn === "tan" ? special[90 - ref]!.tan : special[ref]![fn === "sin" ? "cos" : "sin"];
         const pool = fn === "tan" ? ["0", r`\frac{\sqrt3}{3}`, "1", r`\sqrt3`] : ["0", r`\frac{1}{2}`, r`\frac{\sqrt2}{2}`, r`\frac{\sqrt3}{2}`, "1"];
-        const wrong = [withSign(mag, !negative), withSign(partner, negative), withSign(partner, !negative), ...rng.shuffle(pool.flatMap((m) => [m, withSign(m, true)]))].filter((w) => !w.includes("undefined"));
+        const wrong = [withSign(mag, !negative), withSign(partner, negative), withSign(partner, !negative), ...pool.flatMap((m) => [m, withSign(m, true)])].filter((w) => !w.includes("undefined"));
         const arg = level === 3 ? radTex(deg) : `${deg}^\\circ`;
         const axis = deg % 90 === 0;
         const coordinate = fn === "sin" ? "$y$-coordinate" : "$x$-coordinate";

@@ -316,7 +316,8 @@ export const arithmetic: Unit = {
         const correct = `$${texPrimeFactorization(n)}$`;
         const wrong1 = `$${texPrimeFactorization(n * 2)}$`;
         const wrong2 = `$${texPrimeFactorization(Math.max(2, n / largest))} \\cdot ${largest * largest}$`;
-        const wrong3 = `$${texPrimeFactorization(n / ps[0]!)}$`;
+        // Drop the smallest prime (not a random one), so the same number always comes with the same options.
+        const wrong3 = `$${texPrimeFactorization(n / primeFactors(n)[0]!)}$`;
         return rng.chance(0.5)
           ? {
               prompt: `Which is the prime factorization of $${n}$?`,

@@ -43,6 +43,27 @@ describe("every generator has enough different questions", () => {
     });
 });
 
+describe("the same multiple-choice question always comes with the same options", () => {
+  /** Exercises whose options are the question itself ("which number is the largest?"), so they are free to vary. */
+  const OPTIONS_ARE_THE_QUESTION = new Set(["factors-multiples", "negative-numbers", "comparing-fractions"]);
+
+  // Otherwise a repeat could hide behind a different set of wrong answers and slip past the session check.
+  for (const ref of refs.filter((r) => !OPTIONS_ARE_THE_QUESTION.has(r.exercise.id)))
+    it(ref.exercise.id, () => {
+      for (const level of LEVELS) {
+        const optionsFor = new Map<string, string>();
+        for (let seed = 1; seed <= SAMPLE; seed++) {
+          const p = generateProblem(ref, seed * 7919, level);
+          if (p.answer.kind !== "choice") continue;
+          const stem = JSON.stringify([p.prompt, p.tex ?? "", p.choices![p.answer.correct]]);
+          const options = [...p.choices!].sort().join(" | ");
+          expect(optionsFor.get(stem) ?? options, `${ref.exercise.id} L${level}: ${stem}`).toBe(options);
+          optionsFor.set(stem, options);
+        }
+      }
+    });
+});
+
 describe("a practice session never repeats a question", () => {
   /** Plays a session the way the API issues it: each next seed is drawn fresh against everything issued so far. */
   const play = (ref: ExerciseRef, levels: Level[], seed: number) => {
