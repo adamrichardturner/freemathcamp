@@ -15,6 +15,7 @@ App Store Connect name **FreeMathCamp**, bundle id **`com.freemathcamp.app`**.
 | API | `https://api.freemathcamp.app` directly, with a bearer token kept in the iOS keychain. The app sends `x-fmc-client: ios`, which the API requires for origin-less writes |
 | Sign-in | Apple (`expo-apple-authentication`) and Google (`@react-native-google-signin/google-signin`) on the device; the API verifies the ID token against the provider's keys (`POST /api/auth/apple`, `POST /api/auth/google/id-token`) |
 | Push | APNs directly: the app registers its device token with `POST /api/me/push/subscriptions` (see `docs/notifications.md`) |
+| Links | Universal links: `https://freemathcamp.app/courses/…` (and the other paths in `apps/api/src/domain/app-links.ts`) open in the app when it's installed. `app.config.ts` declares the associated domain, the site serves `/.well-known/apple-app-site-association`, and `src/app/+native-intent.ts` maps each site path to a screen (`src/lib/links.ts`). The email confirmation link lands on `src/app/verify-email.tsx` |
 
 ## Run it locally
 
@@ -181,7 +182,7 @@ pnpm submit:ios       # uploads build/FreeMathCamp.ipa
 
 or both at once with `pnpm release:ios`. The first submission asks how to authenticate: let EAS create an **App Store Connect API key** for you, which it then reuses.
 
-The build number goes up by one each build (`autoIncrement`, tracked by EAS). Bump `version` in `app.config.ts` for each new App Store version (1.0.0 → 1.0.1 …).
+The build number goes up by one each build (`autoIncrement`, tracked by EAS). The version takes care of itself too: before each App Store build, `pnpm version:resolve` (run by CI and by `build:ios` / `build:ios:cloud`) compares `version.json` with the version live on the App Store and moves to the next patch version when Apple has closed the current one (1.0.1 live → 1.0.2). Edit `version.json` by hand only for a minor or major release (1.1.0, 2.0.0).
 
 Without EAS: `APPLE_TEAM_ID=… pnpm archive:ios`, then upload `build/FreeMathCamp.ipa` with Apple's **Transporter** app, or open `build/FreeMathCamp.xcarchive` in Xcode's Organizer and choose *Distribute App*.
 

@@ -3,6 +3,7 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import helmet from "helmet";
+import { appleAppSiteAssociation } from "../domain/app-links";
 import { loadUser } from "./middleware/auth";
 import { clientIp } from "./middleware/client-ip";
 import { csrfGuard, noStore } from "./middleware/security";
@@ -15,6 +16,8 @@ import { emailRoutes, notificationRoutes, pushRoutes } from "./routes/notificati
 import type { AppRuntime } from "./runtime";
 
 export interface AppOptions {
+  /** The iOS app's id (team and bundle), when known: lets iOS open the site's links in the app. */
+  appleApp?: { teamId: string; bundleId: string } | undefined;
   webOrigin: string;
   /** Secure cookies require HTTPS; on in production. */
   secureCookies: boolean;
@@ -36,6 +39,12 @@ export const createApp = (runtime: AppRuntime, opts: AppOptions) => {
   app.use(rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: "draft-8", legacyHeaders: false, keyGenerator: (req) => ipKeyGenerator(req.clientIp) }));
 
   app.get("/api/health", (_req, res) => res.json({ ok: true }));
+
+  // Served by the site at /.well-known/apple-app-site-association (the web proxy forwards it here).
+  app.get("/api/app-links/apple-app-site-association", (_req, res) => {
+    if (!opts.appleApp) return res.status(404).json({ error: { code: "NotFound", message: "Not found." } });
+    res.set("Cache-Control", "public, max-age=3600").json(appleAppSiteAssociation(opts.appleApp.teamId, opts.appleApp.bundleId));
+  });
 
   app.use("/api/email", noStore, express.urlencoded({ extended: false, limit: "2kb" }), emailRoutes(runtime));
   app.use("/api", noStore, csrfGuard(opts.webOrigin), loadUser(runtime, opts.secureCookies));

@@ -1,5 +1,9 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
+// The floor for the app version; scripts/resolve-version.mjs raises it past the
+// App Store's before each release build.
+import { version } from "./version.json";
+
 /**
  * FreeMathCamp for iOS. Values that differ per machine or per release come from
  * the environment (see .env.example), so the same config serves local builds,
@@ -22,7 +26,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: "FreeMathCamp",
   slug: "freemathcamp",
   owner: "adamrichardturner",
-  version: "1.0.1",
+  version,
   orientation: "portrait",
   icon: "./assets/images/icon.png",
   scheme: "freemathcamp",
@@ -35,6 +39,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     icon: { light: "./assets/images/icon.png", dark: "./assets/images/icon-dark.png", tinted: "./assets/images/icon-tinted.png" },
     supportsTablet: true,
     usesAppleSignIn: true,
+    // Universal links: lesson and course links on the site (and in our emails) open in the app.
+    // The site lists the matching paths in /.well-known/apple-app-site-association.
+    associatedDomains: ["applinks:freemathcamp.app"],
     appleTeamId: process.env.APPLE_TEAM_ID || undefined,
     config: { usesNonExemptEncryption: false },
     infoPlist: {

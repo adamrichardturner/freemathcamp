@@ -58,6 +58,31 @@ event / reminder sweep ──► notifications row ──► push outbox ──�
   a time. Dismissed notifications are pruned after 30 days, and read ones that
   aren't kept after 180 days. Kept notifications stay until the learner removes them.
 
+## Emails
+
+Every email shares one layout (`apps/api/src/infrastructure/email/templates.ts`):
+the logo, a card that opens with an illustration, the message, one button and a
+footer. Notification emails pick their illustration, label and button from the
+notification's kind, and add extras from its `data`: the week's numbers in the
+weekly summary, the lesson that's next in reminders, the device, address and
+time of a new sign-in.
+
+- **Artwork** lives in `apps/web/public/email/*.png` and is served by the site.
+  It's drawn in `apps/web/scripts/generate-email-art.mjs`; run
+  `pnpm --filter @fmc/web email-art` after changing a scene.
+- **Preview** every email in a browser with `pnpm --filter @fmc/api emails`
+  (writes HTML to `apps/api/.email-preview`; run the web app alongside so the
+  artwork loads).
+- **Links** are plain `https://freemathcamp.app/…` addresses. On an iPhone or
+  iPad with the app installed, iOS opens them in the app (universal links):
+  the site serves `/.well-known/apple-app-site-association` (the web proxy
+  forwards it to the API, which builds it from `APNS_TEAM_ID` or
+  `APPLE_TEAM_ID` and `APPLE_BUNDLE_ID`), listing the paths in
+  `apps/api/src/domain/app-links.ts`. The app maps each to a screen in
+  `apps/mobile/src/lib/links.ts`. Password resets, unsubscribe pages and the
+  legal pages always open on the web. Don't turn on click tracking at the email
+  provider: rewritten links no longer open the app.
+
 ## Configuration
 
 | Variable | Purpose |
@@ -111,5 +136,5 @@ All routes are under the signed-in session.
 4. The app (`apps/mobile`) signs in with a bearer token: it sends `x-fmc-client: ios`
    on every request and `Authorization: Bearer <token>` once signed in, and the
    sign-in routes return `{ user, session: { token, expiresAt } }` instead of
-   setting a cookie. Its `User-Agent` is `FreeMathCamp/<version> iOS`, so sign-in
+   setting a cookie. Its `User-Agent` is `FreeMathCamp/<version> iOS (<model>; iOS <version>; phone|tablet)`, so sign-in
    notices read "the FreeMathCamp iOS app".

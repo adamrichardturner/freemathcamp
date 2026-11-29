@@ -200,10 +200,10 @@ describe.skipIf(!enabled)("email verification edge cases", () => {
     const program = Effect.gen(function* () {
       const users = yield* UserRepository;
       const sessions = yield* SessionRepository;
-      const squatter = yield* users.create({ email, displayName: "Squatter", username: null, passwordHash: "argon2-hash" });
+      const squatter = yield* users.create({ email, displayName: "Squatter", username: null, passwordHash: "argon2-hash", signup: { platform: "web", userAgent: null } });
       const sessionId = hashToken(`squatter-session-${Date.now()}-padding`);
       yield* sessions.create({ id: sessionId, userId: squatter.id, expiresAt: new Date(Date.now() + 86_400_000), userAgent: null, ip: null });
-      const owner = yield* users.upsertOAuthUser({ provider: "google", providerUserId: `g-${Date.now()}`, email, displayName: "Owner", avatarUrl: null });
+      const owner = yield* users.upsertOAuthUser({ provider: "google", providerUserId: `g-${Date.now()}`, email, displayName: "Owner", avatarUrl: null, signup: { platform: "web", userAgent: null } });
       return { squatter, owner, leftover: yield* sessions.find(sessionId) };
     });
     const { squatter, owner, leftover } = await runtime.runPromise(program);
@@ -267,7 +267,7 @@ describe.skipIf(!enabled)("iOS app sessions", () => {
     const user = await runtime.runPromise(
       Effect.gen(function* () {
         const users = yield* UserRepository;
-        const u = yield* users.upsertOAuthUser({ provider: "apple", providerUserId: sub, email, displayName: "Apple Learner", avatarUrl: null });
+        const u = yield* users.upsertOAuthUser({ provider: "apple", providerUserId: sub, email, displayName: "Apple Learner", avatarUrl: null, signup: { platform: "web", userAgent: null } });
         yield* users.setOAuthRefreshToken("apple", sub, "apple-refresh-token");
         expect(yield* users.oauthRefreshTokens(u.id, "apple")).toEqual(["apple-refresh-token"]);
         return u;
@@ -283,7 +283,7 @@ describe.skipIf(!enabled)("iOS app sessions", () => {
     const user = await runtime.runPromise(
       Effect.gen(function* () {
         const users = yield* UserRepository;
-        const u = yield* users.upsertOAuthUser({ provider: "apple", providerUserId: sub, email: `${sub}@example.com`, displayName: "Apple Learner", avatarUrl: null });
+        const u = yield* users.upsertOAuthUser({ provider: "apple", providerUserId: sub, email: `${sub}@example.com`, displayName: "Apple Learner", avatarUrl: null, signup: { platform: "web", userAgent: null } });
         yield* users.setOAuthRefreshToken("apple", sub, "apple-refresh-token");
         return u;
       }),

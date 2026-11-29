@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownUp, Hourglass } from "lucide-react";
+import { ArrowDownUp, BellRing, Hourglass, Monitor, MonitorSmartphone, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, Pie, PieChart, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,7 +26,14 @@ const practiceConfig = {
 const signInConfig = {
   password: { label: "Email and password", color: "var(--chart-1)" },
   google: { label: "Google", color: "var(--chart-2)" },
-  both: { label: "Both", color: "var(--chart-4)" },
+  apple: { label: "Apple", color: "var(--chart-3)" },
+  several: { label: "More than one", color: "var(--chart-4)" },
+} satisfies ChartConfig;
+
+const platformConfig = {
+  web: { label: "Web", color: "var(--chart-1)" },
+  ios: { label: "iOS app", color: "var(--chart-4)" },
+  unknown: { label: "Not recorded", color: "var(--chart-5)" },
 } satisfies ChartConfig;
 
 const progressConfig = { users: { label: "Learners", color: "var(--chart-2)" } } satisfies ChartConfig;
@@ -38,7 +45,9 @@ const leagueConfig = {
 
 export function AdminCharts({ overview }: { overview: AdminOverview }) {
   const daily = overview.daily.map((d) => ({ ...d, accuracy: d.accuracy === null ? null : Math.round(d.accuracy * 100) }));
-  const signIn = (["password", "google", "both"] as const).map((k) => ({ method: k, count: overview.signIn[k], fill: `var(--color-${k})` }));
+  const platforms = (["web", "ios", "unknown"] as const).map((k) => ({ platform: k, count: overview.signupPlatforms[k], fill: `var(--color-${k})` })).filter((p) => p.count > 0);
+  const reach = overview.reach;
+  const signIn = (["password", "google", "apple", "several"] as const).map((k) => ({ method: k, count: overview.signIn[k], fill: `var(--color-${k})` }));
   const levels = overview.levels.map((l) => ({ level: ["Warm-up", "Core", "Stretch"][l.level - 1], accuracy: l.accuracy === null ? 0 : Math.round(l.accuracy * 100), problems: l.problems }));
   const modes = overview.modes;
 
@@ -88,6 +97,30 @@ export function AdminCharts({ overview }: { overview: AdminOverview }) {
               <Line yAxisId="r" dataKey="accuracy" type="monotone" stroke="var(--color-accuracy)" strokeWidth={2} dot={false} connectNulls />
             </ComposedChart>
           </ChartContainer>
+        </CardContent>
+      </Card>
+
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>Web and iOS app</CardTitle>
+          <CardDescription>Where accounts were created, and where learners are signed in right now</CardDescription>
+        </CardHeader>
+        <CardContent className="grid items-center gap-6 sm:grid-cols-2">
+          <ChartContainer config={platformConfig} className="mx-auto aspect-auto h-56 w-full max-w-sm">
+            <PieChart>
+              <ChartTooltip content={<ChartTooltipContent nameKey="platform" hideLabel />} />
+              <Pie data={platforms} dataKey="count" nameKey="platform" innerRadius={52} outerRadius={84} strokeWidth={2} stroke="var(--card)" />
+              <ChartLegend content={<ChartLegendContent nameKey="platform" />} />
+            </PieChart>
+          </ChartContainer>
+          <dl className="grid grid-cols-2 gap-2 text-center sm:grid-cols-3">
+            <Reach icon={Smartphone} label="Signed in: app only" value={reach.iosUsers} />
+            <Reach icon={Monitor} label="Signed in: web only" value={reach.webUsers} />
+            <Reach icon={MonitorSmartphone} label="Signed in: both" value={reach.bothUsers} />
+            <Reach icon={BellRing} label="Push on iPhone or iPad" value={reach.iosPush} />
+            <Reach icon={BellRing} label="Push in a browser" value={reach.webPush} />
+            <Reach icon={Smartphone} label="Signed up in the app" value={overview.signupPlatforms.ios} />
+          </dl>
         </CardContent>
       </Card>
 
@@ -166,6 +199,17 @@ export function AdminCharts({ overview }: { overview: AdminOverview }) {
         </CardContent>
       </Card>
     </section>
+  );
+}
+
+function Reach({ icon: Icon, label, value }: { icon: typeof Smartphone; label: string; value: number }) {
+  return (
+    <div className="rounded-lg bg-muted/60 px-2 py-3">
+      <dd className="flex items-center justify-center gap-1.5 text-xl font-semibold tabular-nums">
+        <Icon className="size-4 text-primary" /> {value.toLocaleString()}
+      </dd>
+      <dt className="mt-0.5 text-[11px] text-muted-foreground">{label}</dt>
+    </div>
   );
 }
 
