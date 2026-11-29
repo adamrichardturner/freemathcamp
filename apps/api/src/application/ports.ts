@@ -1,5 +1,6 @@
 import type { LearningMode } from "@fmc/curriculum";
 import { Context, type Effect } from "effect";
+import type { ClientPlatform, SignupMethod } from "../domain/devices";
 import type { Conflict, DatabaseError, EmailDeliveryError } from "../domain/errors";
 import type { NotificationDraft, StoredTopicPreferences } from "../domain/notifications";
 import type { ReminderWindow } from "../domain/reminders";
@@ -38,8 +39,14 @@ export interface UserPreferencesPatch {
   leagueOptIn?: boolean | undefined;
 }
 
+/** Where a new account came from; kept on the user for the admin panel. */
+export interface SignupOrigin {
+  platform: ClientPlatform;
+  userAgent: string | null;
+}
+
 export interface UserRepositoryShape {
-  create(input: { email: string; displayName: string; username: string | null; passwordHash: string | null }): Effect.Effect<User, DatabaseError | Conflict>;
+  create(input: { email: string; displayName: string; username: string | null; passwordHash: string | null; signup: SignupOrigin }): Effect.Effect<User, DatabaseError | Conflict>;
   /** Fails with Conflict when another account has it, in any letter case. */
   setUsername(id: string, username: string): Effect.Effect<User, DatabaseError | Conflict>;
   usernameTaken(username: string, exceptUserId?: string): Db<boolean>;
@@ -54,7 +61,7 @@ export interface UserRepositoryShape {
   /** Stores the provider's refresh token for a linked account (Apple, for revocation). */
   setOAuthRefreshToken(provider: OAuthProvider, providerUserId: string, token: string): Db<void>;
   oauthRefreshTokens(userId: string, provider: OAuthProvider): Db<string[]>;
-  upsertOAuthUser(input: { provider: OAuthProvider; providerUserId: string; email: string; displayName: string; avatarUrl: string | null }): Db<User>;
+  upsertOAuthUser(input: { provider: OAuthProvider; providerUserId: string; email: string; displayName: string; avatarUrl: string | null; signup: SignupOrigin }): Db<User>;
   markEmailVerified(id: string): Db<User>;
   /** Turns every optional email off for whoever owns this token; returns the user, if any. */
   unsubscribeReminderEmails(token: string): Db<User | undefined>;
@@ -296,8 +303,18 @@ export interface AdminUserRow {
   username: string | null;
   avatarUrl: string | null;
   emailVerified: boolean;
+  emailVerifiedAt: Date | null;
   hasPassword: boolean;
   google: boolean;
+  apple: boolean;
+  signupPlatform: ClientPlatform | null;
+  signupMethod: SignupMethod | null;
+  signupUserAgent: string | null;
+  /** Signed in right now in the iOS app, and in a browser. */
+  usesIos: boolean;
+  usesWeb: boolean;
+  /** Devices registered for push notifications. */
+  pushDevices: number;
   learningMode: LearningMode;
   createdAt: Date;
   lastActiveAt: Date | null;
@@ -323,7 +340,12 @@ export interface AdminOverviewRows {
   };
   /** Last `days` days, only days with something in them. */
   daily: { day: string; signups: number; activeUsers: number; problems: number; cleanSolves: number }[];
-  signIn: { password: number; google: number; both: number };
+  /** Accounts by how they can sign in; "several" have more than one way. */
+  signIn: { password: number; google: number; apple: number; several: number };
+  /** Accounts by where they were created. */
+  signupPlatforms: { web: number; ios: number; unknown: number };
+  /** Accounts signed in on each platform right now, and with push switched on. */
+  reach: { iosUsers: number; webUsers: number; bothUsers: number; iosPush: number; webPush: number };
   modes: { path: number; audit: number };
   levels: { level: number; problems: number; cleanSolves: number }[];
   lessons: { exerciseId: string; learners: number; problems: number; cleanSolves: number; mastered: number }[];
@@ -332,11 +354,25 @@ export interface AdminOverviewRows {
   leagues: { tier: number; users: number; optedIn: number }[];
 }
 
+export type AdminPlatformFilter = "all" | ClientPlatform | "unknown";
+
+export interface AdminFootprint {
+  /** Live sessions, newest first. */
+  sessions: { userAgent: string | null; ip: string | null; createdAt: Date; lastSeenAt: Date; expiresAt: Date }[];
+  push: { platform: PushPlatform; userAgent: string | null; createdAt: Date; lastSuccessAt: Date | null; failureCount: number }[];
+  providers: { provider: OAuthProvider; email: string; createdAt: Date }[];
+  /** Newest first. */
+  events: { kind: AccountEventKind; createdAt: Date }[];
+  notifications: { total: number; unread: number };
+}
+
 export interface AdminRepositoryShape {
   overview(courseId: string, days: number, masteredAt: number): Db<AdminOverviewRows>;
   /** Newest first. Matches email, display name or username, case-insensitively. */
-  listUsers(opts: { query: string; limit: number; offset: number; masteredAt: number }): Db<{ users: AdminUserRow[]; total: number }>;
+  listUsers(opts: { query: string; platform: AdminPlatformFilter; limit: number; offset: number; masteredAt: number }): Db<{ users: AdminUserRow[]; total: number }>;
   findUser(id: string, masteredAt: number): Db<AdminUserRow | undefined>;
+  /** Where the account is signed in, what it has linked and what it has changed. */
+  footprint(userId: string): Db<AdminFootprint>;
   /** Signs a user out everywhere. Returns how many sessions ended. */
   deleteSessions(userId: string): Db<number>;
 }

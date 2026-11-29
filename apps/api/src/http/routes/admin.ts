@@ -16,7 +16,7 @@ export const adminRoutes = (runtime: AppRuntime) => {
 
   router.get(
     "/users",
-    h((req) => Effect.flatMap(decode(AdminUsersQuery, req.query), (q) => adminUsers({ query: q.q, page: q.page, pageSize: q.pageSize }))),
+    h((req) => Effect.flatMap(decode(AdminUsersQuery, req.query), (q) => adminUsers({ query: q.q, platform: q.platform, page: q.page, pageSize: q.pageSize }))),
   );
 
   router.get(

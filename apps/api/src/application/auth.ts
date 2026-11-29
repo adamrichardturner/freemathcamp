@@ -2,6 +2,7 @@ import type { LearningMode } from "@fmc/curriculum";
 import { Effect } from "effect";
 import { AppConfig } from "../config/config";
 import { isAdmin } from "../domain/admin";
+import type { ClientPlatform } from "../domain/devices";
 import { Unauthorized, ValidationError } from "../domain/errors";
 import { isReservedUsername } from "../domain/leagues";
 import { PasswordHasher } from "../infrastructure/security/password";
@@ -72,7 +73,11 @@ export const toPublicUser = (u: User): PublicUser => ({
 export interface ClientInfo {
   userAgent: string | null;
   ip: string | null;
+  /** The iOS app says so on every request; anything else is a browser. */
+  platform: ClientPlatform;
 }
+
+const signupOrigin = (client: ClientInfo) => ({ platform: client.platform, userAgent: client.userAgent?.slice(0, 300) ?? null });
 
 /** Rules the schema can't express: reserved names. Format is checked by the request schema and a database constraint. */
 export const checkUsername = (raw: string) => {
@@ -99,7 +104,7 @@ export const register = (input: { email: string; password: string; displayName: 
     const hasher = yield* PasswordHasher;
     const username = yield* checkUsername(input.username);
     const passwordHash = yield* hasher.hash(input.password);
-    const user = yield* users.create({ email: input.email.trim().toLowerCase(), displayName: input.displayName.trim(), username, passwordHash });
+    const user = yield* users.create({ email: input.email.trim().toLowerCase(), displayName: input.displayName.trim(), username, passwordHash, signup: signupOrigin(client) });
     // A delivery hiccup shouldn't lose the sign-up; the learner can resend from the app.
     yield* sendVerificationEmail(user).pipe(Effect.catchAll((e) => Effect.logWarning("verification email failed", e)));
     yield* notifySafely(user, notices.welcome(user.display_name, false));
@@ -157,6 +162,7 @@ export const loginWithProvider = (provider: OAuthProvider, identity: ProviderIde
       email,
       displayName: identity.name || email.split("@")[0]!,
       avatarUrl: identity.picture,
+      signup: signupOrigin(client),
     });
     yield* users.touch(user.id);
     yield* notifySafely(user, byEmail?.email_verified_at ? notices.providerLinked(provider) : notices.welcome(user.display_name, true));

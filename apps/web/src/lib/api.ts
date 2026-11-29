@@ -367,13 +367,34 @@ export interface AdminOverview {
     sessionsCompleted: number;
   };
   daily: { day: string; signups: number; activeUsers: number; problems: number; accuracy: number | null }[];
-  signIn: { password: number; google: number; both: number };
+  /** Accounts by how they can sign in; "several" have more than one way. */
+  signIn: Record<SignInMethod | "several", number>;
+  /** Accounts by where they were created; "unknown" predates the record. */
+  signupPlatforms: Record<ClientPlatform | "unknown", number>;
+  /** Accounts signed in on each platform right now, and with push switched on. */
+  reach: { iosUsers: number; webUsers: number; bothUsers: number; iosPush: number; webPush: number };
   modes: { path: number; audit: number };
   levels: { level: number; problems: number; accuracy: number | null }[];
   lessons: { exerciseId: string; title: string; unit: string; learners: number; problems: number; accuracy: number | null; mastered: number }[];
   progress: { label: string; users: number }[];
   leagues: { tier: string; users: number; optedIn: number }[];
   time: TimeSeries & { totals: TimeTotals & { learners: number; learners30: number; avgPerLearner30Minutes: number } };
+}
+
+/** A browser, or the FreeMathCamp iOS app. */
+export type ClientPlatform = "web" | "ios";
+export type SignInMethod = "password" | "google" | "apple";
+
+/** A device as the API reads it from a user agent. */
+export interface AdminDevice {
+  /** "iPhone 16 Pro · iOS 18.1 · app 1.0.1" or "Chrome 131 on macOS". */
+  label: string;
+  platform: ClientPlatform;
+  kind: "phone" | "tablet" | "desktop" | "unknown";
+  model: string | null;
+  os: string | null;
+  browser: string | null;
+  appVersion: string | null;
 }
 
 export interface AdminUser {
@@ -383,7 +404,13 @@ export interface AdminUser {
   username: string | null;
   avatarUrl: string | null;
   emailVerified: boolean;
-  signIn: "password" | "google" | "both";
+  /** Every way the account can sign in today. */
+  signInMethods: SignInMethod[];
+  /** Where and how it was created; nulls for accounts older than the record. */
+  signup: { platform: ClientPlatform | null; method: SignInMethod | null; device: string | null };
+  /** Where it's signed in right now. */
+  activeOn: { ios: boolean; web: boolean };
+  pushDevices: number;
   learningMode: LearningMode;
   createdAt: string;
   lastActiveAt: string | null;
@@ -402,7 +429,23 @@ export interface AdminUserPage {
 }
 
 export interface AdminUserDetail {
-  user: AdminUser & { timezone: string; dailyGoal: number; onboarded: boolean; lastLoginIp: string | null };
+  user: AdminUser & {
+    timezone: string;
+    dailyGoal: number;
+    onboarded: boolean;
+    onboardedAt: string | null;
+    emailVerifiedAt: string | null;
+    lastLoginIp: string | null;
+    signupUserAgent: string | null;
+    notifications: { reminders: boolean; progress: boolean; emailReminders: boolean; total: number; unread: number };
+    league: { tier: LeagueTier; optedIn: boolean };
+    providers: { provider: "google" | "apple"; email: string; linkedAt: string }[];
+  };
+  /** Live sessions, newest first: one per device the account is signed in on. */
+  devices: (AdminDevice & { userAgent: string | null; ip: string | null; signedInAt: string; expiresAt: string })[];
+  push: { platform: ClientPlatform; device: string; registeredAt: string; lastDeliveredAt: string | null; failures: number }[];
+  /** Newest first. */
+  events: { kind: string; at: string }[];
   stats: {
     streak: Streak;
     started: number;

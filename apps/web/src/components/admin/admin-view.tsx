@@ -15,7 +15,7 @@ import { AdminUsers } from "./admin-users";
 
 export const adminKeys = {
   overview: ["admin", "overview", COURSE_ID] as const,
-  users: (q: string, page: number) => ["admin", "users", q, page] as const,
+  users: (q: string, page: number, platform = "all") => ["admin", "users", q, page, platform] as const,
   user: (id: string) => ["admin", "user", id] as const,
 };
 

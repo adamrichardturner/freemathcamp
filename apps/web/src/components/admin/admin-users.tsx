@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, ChevronLeft, ChevronRight, Copy, KeyRound, Loader2, Search } from "lucide-react";
+import { BadgeCheck, BellRing, ChevronLeft, ChevronRight, Copy, KeyRound, Loader2, Monitor, Search, Smartphone, Tablet } from "lucide-react";
 import { useState } from "react";
 import { useDebouncedValue } from "@/hooks/debounce";
 import { toast } from "sonner";
@@ -14,7 +14,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, ApiError, type AdminUser, type AdminUserDetail, type AdminUserPage } from "@/lib/api";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { api, ApiError, type AdminDevice, type AdminUser, type AdminUserDetail, type AdminUserPage, type ClientPlatform, type SignInMethod } from "@/lib/api";
 import { COURSE_ID } from "@/lib/course";
 import { duration, minutes, pct, relative } from "@/lib/format";
 import { TimeChart, UnitToggle, useTimeUnit } from "@/components/app/time-chart";
@@ -23,8 +24,40 @@ import { adminKeys } from "./admin-view";
 
 const PAGE_SIZE = 20;
 const errorMessage = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
-const signInLabel = { password: "Password", google: "Google", both: "Password + Google" } as const;
+const methodLabel: Record<SignInMethod, string> = { password: "Password", google: "Google", apple: "Apple" };
+const signInLabel = (methods: SignInMethod[]) => methods.map((m) => methodLabel[m]).join(" + ") || "None";
+const platformLabel = (p: ClientPlatform | null) => (p === "ios" ? "iOS app" : p === "web" ? "Web" : "Not recorded");
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const dateTime = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+type PlatformFilter = "all" | ClientPlatform | "unknown";
+const FILTERS: [PlatformFilter, string][] = [
+  ["all", "All"],
+  ["web", "Web"],
+  ["ios", "iOS app"],
+  ["unknown", "Not recorded"],
+];
+const EVENT_LABEL: Record<string, string> = {
+  name_changed: "Changed their name",
+  username_changed: "Changed their username",
+  password_changed: "Changed their password",
+  progress_reset: "Reset their progress",
+  sessions_revoked: "Signed out other devices",
+  mode_changed: "Switched course mode",
+};
+
+/** Where an account was created: a coloured badge for the app, a plain one for the web. */
+function PlatformBadge({ platform }: { platform: ClientPlatform | null }) {
+  if (!platform) return <span className="text-xs text-muted-foreground">Not recorded</span>;
+  const Icon = platform === "ios" ? Smartphone : Monitor;
+  return (
+    <Badge variant={platform === "ios" ? "default" : "secondary"} className="gap-1">
+      <Icon className="size-3" /> {platformLabel(platform)}
+    </Badge>
+  );
+}
+
+const deviceIcon = (d: Pick<AdminDevice, "kind" | "platform">) => (d.kind === "tablet" ? Tablet : d.kind === "phone" || d.platform === "ios" ? Smartphone : Monitor);
 
 function Initials({ user, className }: { user: Pick<AdminUser, "displayName" | "avatarUrl">; className?: string }) {
   const letters = user.displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("") || "?";
@@ -39,12 +72,13 @@ function Initials({ user, className }: { user: Pick<AdminUser, "displayName" | "
 export function AdminUsers() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [platform, setPlatform] = useState<PlatformFilter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   // Each search is a request, so wait for typing to pause.
   const q = useDebouncedValue(query.trim());
   const { data, isPlaceholderData, isError } = useQuery({
-    queryKey: adminKeys.users(q, page),
-    queryFn: ({ signal }) => api.get<AdminUserPage>(`/admin/users?${new URLSearchParams({ q, page: String(page), pageSize: String(PAGE_SIZE) })}`, { signal }),
+    queryKey: adminKeys.users(q, page, platform),
+    queryFn: ({ signal }) => api.get<AdminUserPage>(`/admin/users?${new URLSearchParams({ q, platform, page: String(page), pageSize: String(PAGE_SIZE) })}`, { signal }),
     placeholderData: keepPreviousData,
   });
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
@@ -54,8 +88,26 @@ export function AdminUsers() {
       <CardHeader className="sm:grid-cols-[1fr_auto]">
         <div>
           <CardTitle>Accounts</CardTitle>
-          <CardDescription>{data ? `${data.total.toLocaleString()} ${q ? "matching" : "in total"}, newest first` : "Loading…"}</CardDescription>
+          <CardDescription>{data ? `${data.total.toLocaleString()} ${q || platform !== "all" ? "matching" : "in total"}, newest first` : "Loading…"}</CardDescription>
         </div>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+        <ToggleGroup
+          value={[platform]}
+          onValueChange={(v) => {
+            if (!v[0]) return;
+            setPlatform(v[0] as PlatformFilter);
+            setPage(1);
+          }}
+          variant="outline"
+          size="sm"
+          aria-label="Signed up on"
+        >
+          {FILTERS.map(([value, label]) => (
+            <ToggleGroupItem key={value} value={value}>
+              {label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -70,6 +122,7 @@ export function AdminUsers() {
             maxLength={100}
           />
         </div>
+        </div>
       </CardHeader>
       <CardContent className="px-0">
         {isError ? (
@@ -82,10 +135,12 @@ export function AdminUsers() {
           </div>
         ) : (
           <div className={cn("overflow-x-auto transition-opacity", isPlaceholderData && "opacity-60")}>
-            <table className="w-full min-w-[720px] text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
+            <table className="w-full min-w-[920px] text-sm">
+              <thead className="text-left text-xs whitespace-nowrap text-muted-foreground">
                 <tr className="border-b">
                   <th className="py-2 pr-3 pl-4 font-medium">Learner</th>
+                  <th className="px-3 py-2 font-medium">Signed up on</th>
+                  <th className="px-3 py-2 font-medium">Signed in on</th>
                   <th className="px-3 py-2 font-medium">Sign-in</th>
                   <th className="px-3 py-2 text-right font-medium">Problems</th>
                   <th className="px-3 py-2 text-right font-medium">Mastered</th>
@@ -117,7 +172,18 @@ export function AdminUsers() {
                         </span>
                       </button>
                     </td>
-                    <td className="px-3 text-xs text-muted-foreground">{signInLabel[u.signIn]}</td>
+                    <td className="px-3">
+                      <PlatformBadge platform={u.signup.platform} />
+                    </td>
+                    <td className="px-3">
+                      <span className="flex items-center gap-1.5 text-muted-foreground">
+                        {u.activeOn.ios && <Smartphone className="size-4" aria-label="iOS app" />}
+                        {u.activeOn.web && <Monitor className="size-4" aria-label="Web" />}
+                        {u.pushDevices > 0 && <BellRing className="size-3.5 text-primary" aria-label={`Push on ${u.pushDevices} device${u.pushDevices === 1 ? "" : "s"}`} />}
+                        {!u.activeOn.ios && !u.activeOn.web && <span className="text-xs">Signed out</span>}
+                      </span>
+                    </td>
+                    <td className="px-3 text-xs whitespace-nowrap text-muted-foreground">{signInLabel(u.signInMethods)}</td>
                     <td className="px-3 text-right tabular-nums">{u.problems.toLocaleString()}</td>
                     <td className="px-3 text-right tabular-nums">{u.mastered}</td>
                     <td className="px-3 text-right whitespace-nowrap tabular-nums">{minutes(u.timeMs / 60_000)}</td>
@@ -127,8 +193,8 @@ export function AdminUsers() {
                 ))}
                 {data.users.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-muted-foreground">
-                      No accounts match &ldquo;{q}&rdquo;.
+                    <td colSpan={9} className="py-8 text-center text-muted-foreground">
+                      {q ? <>No accounts match &ldquo;{q}&rdquo;.</> : "No accounts here yet."}
                     </td>
                   </tr>
                 )}
@@ -178,14 +244,24 @@ function UserDetail({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const { user, stats } = data;
   const facts: [string, string][] = [
     ["Username", user.username ? `@${user.username}` : "Not chosen yet"],
-    ["Joined", date(user.createdAt)],
+    ["Joined", dateTime(user.createdAt)],
+    ["Email confirmed", user.emailVerifiedAt ? dateTime(user.emailVerifiedAt) : "Not yet"],
     ["Last active", user.lastActiveAt ? relative(user.lastActiveAt) : "Never"],
-    ["Sign-in", signInLabel[user.signIn]],
+    ["Sign-in", signInLabel(user.signInMethods)],
+    ...user.providers.map((p): [string, string] => [`${methodLabel[p.provider]} linked`, `${date(p.linkedAt)}${p.email !== user.email ? ` · ${p.email}` : ""}`]),
     ["Last sign-in IP", user.lastLoginIp ?? "—"],
     ["Course mode", user.learningMode === "path" ? "Path" : "Audit"],
     ["Daily goal", `${user.dailyGoal} problems`],
+    ["League", `${user.league.tier}${user.league.optedIn ? "" : " · not competing"}`],
     ["Time zone", user.timezone],
-    ["Tour", user.onboarded ? "Seen" : "Not seen"],
+    ["Tour", user.onboardedAt ? `Seen ${date(user.onboardedAt)}` : "Not seen"],
+  ];
+  const on = (b: boolean) => (b ? "On" : "Off");
+  const notifications: [string, string][] = [
+    ["Reminders", on(user.notifications.reminders)],
+    ["Progress updates", on(user.notifications.progress)],
+    ["Reminder emails", on(user.notifications.emailReminders)],
+    ["In the notification centre", `${user.notifications.total.toLocaleString()} · ${user.notifications.unread.toLocaleString()} unread`],
   ];
 
   return (
@@ -214,14 +290,99 @@ function UserDetail({ id, onDeleted }: { id: string; onDeleted: () => void }) {
           <Mini label="Time, 30d" value={duration(stats.last30.timeMs)} />
         </div>
 
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-          {facts.map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="text-muted-foreground">{k}</dt>
-              <dd className="truncate font-medium">{v}</dd>
-            </div>
-          ))}
-        </dl>
+        <section className="space-y-2 rounded-xl border p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Signed up</h3>
+            <PlatformBadge platform={user.signup.platform} />
+          </div>
+          <Facts
+            rows={[
+              ["On", platformLabel(user.signup.platform)],
+              ["With", user.signup.method ? methodLabel[user.signup.method] : "Not recorded"],
+              ["Device", user.signup.device ?? "Not recorded"],
+              ["When", dateTime(user.createdAt)],
+            ]}
+          />
+          {user.signupUserAgent ? (
+            <RawAgent agent={user.signupUserAgent} />
+          ) : (
+            !user.signup.platform && <p className="text-xs text-muted-foreground">This account was created before sign-up details were recorded.</p>
+          )}
+        </section>
+
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">
+            Signed in on {data.devices.length} device{data.devices.length === 1 ? "" : "s"}
+          </h3>
+          {data.devices.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Signed out everywhere.</p>
+          ) : (
+            <ul className="divide-y rounded-lg border text-sm">
+              {data.devices.map((d) => {
+                const Icon = deviceIcon(d);
+                return (
+                  <li key={d.signedInAt + d.label} className="flex items-start gap-3 px-3 py-2.5">
+                    <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-medium">{d.label}</span>
+                        <Badge variant={d.platform === "ios" ? "default" : "secondary"} className="h-4 shrink-0 px-1.5 text-[10px]">
+                          {d.platform === "ios" ? "iOS app" : "Web"}
+                        </Badge>
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Signed in {relative(d.signedInAt)} · {d.ip ?? "no IP recorded"} · expires {date(d.expiresAt)}
+                      </div>
+                      {d.userAgent && <RawAgent agent={d.userAgent} />}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">Push notifications</h3>
+          {data.push.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Not switched on for any device.</p>
+          ) : (
+            <ul className="divide-y rounded-lg border text-sm">
+              {data.push.map((p) => (
+                <li key={p.registeredAt + p.device} className="flex items-start gap-3 px-3 py-2.5">
+                  <BellRing className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium">{p.device}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {p.platform === "ios" ? "iOS app" : "Browser"} · on since {date(p.registeredAt)} · {p.lastDeliveredAt ? `last delivered ${relative(p.lastDeliveredAt)}` : "nothing delivered yet"}
+                      {p.failures > 0 && ` · ${p.failures} failed`}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Facts rows={notifications} />
+        </section>
+
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">Account</h3>
+          <Facts rows={facts} />
+        </section>
+
+        {data.events.length > 0 && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-xs text-muted-foreground">Account changes ({data.events.length})</summary>
+            <ul className="mt-2 divide-y rounded-lg border">
+              {data.events.map((e) => (
+                <li key={e.at + e.kind} className="flex justify-between gap-3 px-3 py-1.5">
+                  <span>{EVENT_LABEL[e.kind] ?? e.kind}</span>
+                  <span className="shrink-0 text-muted-foreground">{dateTime(e.at)}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
 
         <UserTime time={data.time} />
 
@@ -248,6 +409,31 @@ function UserDetail({ id, onDeleted }: { id: string; onDeleted: () => void }) {
         <DangerActions user={user} onDeleted={onDeleted} />
       </div>
     </>
+  );
+}
+
+function Facts({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+      {rows.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-muted-foreground">{k}</dt>
+          <dd className="truncate font-medium" title={v}>
+            {v}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The user agent exactly as the device sent it, for when the summary isn't enough. */
+function RawAgent({ agent }: { agent: string }) {
+  return (
+    <details className="text-xs text-muted-foreground">
+      <summary className="cursor-pointer">User agent</summary>
+      <code className="mt-1 block font-mono break-all">{agent}</code>
+    </details>
   );
 }
 

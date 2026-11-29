@@ -131,6 +131,8 @@ export const AdminUsersQuery = Schema.Struct({
   q: Schema.optionalWith(Schema.String.pipe(Schema.maxLength(100)), { default: () => "" }),
   page: Schema.optionalWith(Schema.NumberFromString.pipe(Schema.int(), Schema.between(1, 10_000)), { default: () => 1 }),
   pageSize: Schema.optionalWith(Schema.NumberFromString.pipe(Schema.int(), Schema.between(1, 100)), { default: () => 25 }),
+  /** Where the account was created. */
+  platform: Schema.optionalWith(Schema.Literal("all", "web", "ios", "unknown"), { default: () => "all" as const }),
 });
 export const AdminUserParams = Schema.Struct({ id: Schema.UUID });
 export const AdminUserCourseParams = Schema.Struct({ id: Schema.UUID, courseId: Slug });

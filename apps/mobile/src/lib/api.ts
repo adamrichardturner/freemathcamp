@@ -1,4 +1,5 @@
 import * as Application from "expo-application";
+import * as Device from "expo-device";
 import * as SecureStore from "expo-secure-store";
 
 /**
@@ -49,7 +50,14 @@ export class ApiError extends Error {
   }
 }
 
-const userAgent = `FreeMathCamp/${Application.nativeApplicationVersion ?? "1.0"} iOS`;
+/**
+ * "FreeMathCamp/1.0.1 iOS (iPhone 16 Pro; iOS 18.1; phone)". The API keeps it with
+ * each sign-in, so security notices and the admin panel can name the device.
+ */
+const deviceKind = Device.deviceType === Device.DeviceType.TABLET ? "tablet" : Device.deviceType === Device.DeviceType.PHONE ? "phone" : "device";
+// Header values must be plain ASCII, and the parts are split on ";".
+const plain = (s: string | null) => (s ?? "").replace(/[^\x20-\x7e]|[;()]/g, "").trim() || "unknown";
+const userAgent = `FreeMathCamp/${Application.nativeApplicationVersion ?? "1.0"} iOS (${plain(Device.modelName)}; iOS ${plain(Device.osVersion)}; ${deviceKind})`;
 
 async function request<T>(path: string, init?: { method?: string; json?: unknown }): Promise<T> {
   const auth = await session.load();

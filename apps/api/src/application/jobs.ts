@@ -87,10 +87,14 @@ export const deliverPendingEmail = Effect.gen(function* () {
       const unsubscribe = optional ? `${webOrigin}/unsubscribe?token=${user.email_unsubscribe_token}` : undefined;
       const email = notificationEmail({
         name: user.display_name,
+        kind: n.kind,
         title: n.title,
         body: n.body,
+        data: n.data,
+        createdAt: n.created_at,
+        timeZone: user.timezone,
         link: `${webOrigin}${n.href ?? "/learn"}`,
-        kind: optional ? "optional" : "security",
+        reminder: optional,
         ...(topic && { topic: TOPIC_EMAIL_LABEL[topic] }),
         unsubscribe,
         oneClickUnsubscribe: optional ? `${webOrigin}/api/email/unsubscribe?token=${user.email_unsubscribe_token}` : undefined,
@@ -137,7 +141,9 @@ export const runReminders = (now = new Date()) =>
         const today = yield* reminders.activitySince(user.id, clock.dayStart);
         const week = yield* reminders.activitySince(user.id, new Date(now.getTime() - 7 * 86_400_000));
         const streak = streaks(yield* analytics.activeDays(user.id), now);
-        const next = queues.next[0] ? courses[0]!.units.flatMap((u) => u.exercises).find((e) => e.id === queues.next[0]!.exerciseId) : undefined;
+        const nextId = queues.next[0]?.exerciseId;
+        const nextUnit = nextId ? courses[0]!.units.find((u) => u.exercises.some((e) => e.id === nextId)) : undefined;
+        const next = nextUnit?.exercises.find((e) => e.id === nextId);
         const draft = planReminder({
           now,
           timeZone,
@@ -150,7 +156,7 @@ export const runReminders = (now = new Date()) =>
           dailyGoal: user.daily_goal,
           problemsThisWeek: week.problems,
           masteredThisWeek: week.mastered,
-          nextLesson: next ? { id: next.id, title: next.title } : null,
+          nextLesson: next ? { id: next.id, title: next.title, unit: nextUnit!.title } : null,
           remindersToday,
           window,
           disabled,

@@ -51,7 +51,7 @@ export interface ReminderSnapshot {
   dailyGoal: number;
   problemsThisWeek: number;
   masteredThisWeek: number;
-  nextLesson: { id: string; title: string } | null;
+  nextLesson: { id: string; title: string; unit?: string } | null;
   /** Reminders already created today (local day), across kinds. */
   remindersToday: number;
   /** The learner's own reminder hours; the default window when absent. */
@@ -63,6 +63,8 @@ export interface ReminderSnapshot {
 const DAY = 86_400_000;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const lessonHref = (l: { id: string } | null) => (l ? `/courses/foundations/${l.id}` : "/learn");
+/** What the email shows as the lesson to open next. */
+const lessonData = (l: ReminderSnapshot["nextLesson"]) => (l ? { lesson: { id: l.id, title: l.title, ...(l.unit && { unit: l.unit }) } } : {});
 
 /**
  * Chooses at most one reminder for this moment. Pure: the scheduler gathers the
@@ -81,6 +83,7 @@ export const planReminder = (s: ReminderSnapshot): NotificationDraft | null => {
       title: "Your week in maths",
       body: `Last week you solved ${plural(s.problemsThisWeek, "problem")}${s.masteredThisWeek ? ` and mastered ${plural(s.masteredThisWeek, "lesson")}` : ""}. Let's make this week even better.`,
       href: "/progress",
+      data: { problems: s.problemsThisWeek, mastered: s.masteredThisWeek, streak: s.streak.current, ...lessonData(s.nextLesson) },
       dedupeKey: `weekly_summary:${date}`,
     };
 
@@ -124,6 +127,7 @@ export const planReminder = (s: ReminderSnapshot): NotificationDraft | null => {
       title: `${s.name.split(/\s+/)[0]}, your first lesson is ready`,
       body: s.nextLesson ? `Start with ${s.nextLesson.title}. It takes about 10 minutes, and the practice adapts to you as you go.` : "Pick any lesson and try a few problems. The practice adapts to you as you go.",
       href: lessonHref(s.nextLesson),
+      data: lessonData(s.nextLesson),
       dedupeKey: `reminder_start:${step}`,
     };
   }
@@ -145,6 +149,7 @@ export const planReminder = (s: ReminderSnapshot): NotificationDraft | null => {
     title,
     body: s.nextLesson && step <= 7 ? `${body} Next up: ${s.nextLesson.title}.` : body,
     href: step <= 7 ? lessonHref(s.nextLesson) : "/learn",
+    data: step <= 7 ? lessonData(s.nextLesson) : {},
     dedupeKey: `reminder_inactive:${step}:${lapse}`,
   };
 };
