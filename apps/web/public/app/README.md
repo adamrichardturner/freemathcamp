@@ -10,7 +10,7 @@ The "iPhone & iPad" section on the landing page (`#app`) shows the app's screens
 | `progress.png` | Progress |
 | `leagues.png` | The weekly league |
 | `course.png` | The course map |
-| `welcome.png` | The welcome tour, choosing Path or Audit mode |
+| `welcome.png` | The welcome tour's third step, choosing Path or Audit mode |
 
 Each is a raw iPhone capture with no frame (the page draws the phone), 1320:2868, saved at 660 × 1434. They come from `apps/mobile/store/screenshots/raw/iphone` (see `apps/mobile/store/capture/capture.sh`), resized with:
 

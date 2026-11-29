@@ -157,6 +157,21 @@ The screenshots are the app itself, captured in the simulators against a local A
 
 4. Compose them: `node store/compose/compose.mjs` (needs Google Chrome and Python's Pillow). Headlines, themes and order are at the top of `compose.mjs`.
 
+### The welcome tour's pictures
+
+The welcome tour (`src/app/onboarding.tsx`) shows each step under the screen it talks about, in a drawn iPhone or iPad. Those pictures are the same simulator captures, taken in light and dark on an iPhone and an iPad and cut down to the top of each screen:
+
+```bash
+export SHOTS_PASSWORD=… SHOTS_ONLY="testLearn testLesson testCourse testLeagues testProgress"
+store/capture/capture.sh iphone <udid>
+SHOTS_BUILD=0 store/capture/capture.sh ipad <udid>
+SHOTS_BUILD=0 SHOTS_APPEARANCE=dark store/capture/capture.sh iphone <udid>
+SHOTS_BUILD=0 SHOTS_APPEARANCE=dark store/capture/capture.sh ipad <udid>
+python3 store/capture/tour-images.py     # writes assets/images/tour/<iphone|ipad>/<step>-<light|dark>.webp
+```
+
+`SHOTS_APPEARANCE=dark` takes a whole set in dark mode into `store/screenshots/raw/<set>-dark/`, and `SHOTS_BUILD=0` reuses the last build. To walk the tour itself as a first-time learner (it checks each step, and that the tour shows only once), clear the learner's `onboarded_at` and run `SHOTS_TOUR=1 SHOTS_ONLY=testTour store/capture/capture.sh iphone <udid>`.
+
 ## Ship a build to App Store Connect
 
 ```bash

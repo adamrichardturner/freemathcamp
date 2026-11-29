@@ -58,13 +58,20 @@ final class ShotsUITests: XCTestCase {
   }
 
   func testWelcome() {
-    // The welcome tour's first step, where a new learner picks Path or Audit mode.
+    // The welcome tour's third step, where a new learner picks Path or Audit mode.
     tab("Settings")
     settle(2)
     let replay = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Replay the welcome tour")).firstMatch
     for _ in 0..<12 where !(replay.exists && replay.isHittable) { app.swipeUp(velocity: .slow) }
     replay.tap()
-    settle(3)
+    XCTAssertTrue(app.staticTexts[ShotsUITests.tourOpens].waitForExistence(timeout: 10), "The tour opens")
+    settle(2)
+    shot("welcome-1")
+    press("Next")
+    settle(2)
+    press("Next")
+    XCTAssertTrue(app.staticTexts["Choose your path"].waitForExistence(timeout: 5), "The third step is the mode choice")
+    settle(2)
     shot("welcome")
   }
 
@@ -73,38 +80,60 @@ final class ShotsUITests: XCTestCase {
   /// learner's onboarded_at (it saves tour-*.png along the way).
   func testTour() throws {
     try XCTSkipUnless(env["SHOTS_TOUR"] == "1", "Set SHOTS_TOUR=1 to walk the welcome tour")
-    XCTAssertTrue(app.staticTexts["Choose your path"].waitForExistence(timeout: 15), "The tour opens on the mode choice")
+    XCTAssertTrue(app.staticTexts[ShotsUITests.tourOpens].waitForExistence(timeout: 15), "The tour opens on the lesson step")
     settle(2)
     shot("tour-1")
+    press("Next")
+    settle(2)
+    shot("tour-2")
+    // A swipe turns the page too.
+    app.swipeLeft()
+    XCTAssertTrue(app.staticTexts["Choose your path"].waitForExistence(timeout: 5), "Swiping reaches the mode choice")
+    settle(2)
     let audit = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Audit mode")).firstMatch
     XCTAssertTrue(audit.exists, "Audit mode is offered")
     audit.tap()
     settle(3)
-    shot("tour-1-audit")
+    shot("tour-3-audit")
     let path = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Path mode")).firstMatch
     path.tap()
     settle(3)
-    press("Next")
-    settle(2)
-    shot("tour-2")
-    press("Next")
-    settle(2)
     shot("tour-3")
-    press("Start learning")
+    press("Back")
+    settle(2)
+    press("Next")
+    settle(2)
+    press("Next")
+    XCTAssertTrue(app.staticTexts["Friendly weekly leagues"].waitForExistence(timeout: 5), "Then the leagues")
+    settle(2)
+    shot("tour-4")
+    // While iOS hasn't been asked about notifications, a last step explains them first.
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    for _ in 0..<6 {
-      settle(1)
-      for label in ["Don't Allow", "Allow"] where springboard.buttons[label].exists { springboard.buttons[label].tap() }
+    if app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Next")).firstMatch.exists {
+      press("Next")
+      XCTAssertTrue(app.staticTexts["Keep your streak going"].waitForExistence(timeout: 5), "The reminders step")
+      settle(2)
+      shot("tour-5")
+      press("Turn on reminders")
+      for _ in 0..<6 {
+        settle(1)
+        for label in ["Don\u{2019}t Allow", "Don't Allow", "Allow"] where springboard.buttons[label].exists { springboard.buttons[label].tap() }
+      }
+    } else {
+      press("Start learning")
     }
-    settle(4)
-    XCTAssertFalse(app.staticTexts["Let the plan guide you"].exists, "The tour closes")
-    XCTAssertFalse(app.staticTexts["Choose your path"].exists, "The tour doesn't open a second time")
+    settle(5)
+    XCTAssertFalse(app.staticTexts["Friendly weekly leagues"].exists, "The tour closes")
+    XCTAssertFalse(app.staticTexts[ShotsUITests.tourOpens].exists, "The tour doesn't open a second time")
     shot("tour-done")
     app.terminate()
     app.launch()
     settle(8)
-    XCTAssertFalse(app.staticTexts["Choose your path"].exists, "Nor after a relaunch")
+    XCTAssertFalse(app.staticTexts[ShotsUITests.tourOpens].exists, "Nor after a relaunch")
   }
+
+  /// The title of the tour's first step.
+  static let tourOpens = "See the idea, then practise it"
 
   // MARK: - Helpers
 
@@ -131,7 +160,7 @@ final class ShotsUITests: XCTestCase {
     // time: decline whatever comes up until the tabs show.
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     let deadline = Date().addingTimeInterval(40)
-    while Date() < deadline && !(app.tabBars.firstMatch.exists || app.buttons["Learn"].exists || app.staticTexts["Choose your path"].exists) {
+    while Date() < deadline && !(app.tabBars.firstMatch.exists || app.buttons["Learn"].exists || app.staticTexts[ShotsUITests.tourOpens].exists) {
       for label in ["Not Now", "Don't Allow", "Not now"] {
         if app.buttons[label].exists { app.buttons[label].tap() }
         if springboard.buttons[label].exists { springboard.buttons[label].tap() }
@@ -142,9 +171,9 @@ final class ShotsUITests: XCTestCase {
     settle(3)
   }
 
-  /// Taps the first element whose label starts with `label` (a button's label may carry its icon's too).
+  /// Taps the first button whose label has `label` in it (a button's label may carry its icon's too).
   private func press(_ label: String) {
-    let el = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+    let el = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
     XCTAssertTrue(el.waitForExistence(timeout: 5), "\(label) is there")
     el.tap()
   }

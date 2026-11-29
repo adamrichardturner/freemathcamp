@@ -21,7 +21,7 @@ Anyone can read the lessons; an account adds practice, progress and a daily plan
 - **Path mode** (the default): lessons open in order, each one unlocking when a practice session on the one before it is finished.
 - **Audit mode**: every lesson is open, in any order.
 
-The mode can be switched on the course page or in Settings, with a confirmation step. Either way, each lesson lists the earlier lessons it builds on. A short three-step tour introduces the course once the email is confirmed, and can be replayed from the account menu.
+The mode can be switched on the course page or in Settings, with a confirmation step. Either way, each lesson lists the earlier lessons it builds on. A short welcome tour introduces the course once the email is confirmed, each step beside a real screenshot of the page it describes (lessons and practice, the daily plan, the course modes and the leagues), and can be replayed from the account menu. Its pictures are captured from the running app: `apps/web/scripts/capture-onboarding.mjs` for the site, `apps/mobile/store/capture/tour-images.py` for the iOS app.
 
 ## The Foundations course
 
