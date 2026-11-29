@@ -160,7 +160,7 @@ export const calculusReady: Unit = {
           };
         }
         if (kind === 1) {
-          const c = rng.int(1, 5);
+          const c = rng.int(1, 12);
           return {
             prompt: "Find the limit.",
             tex: r`\lim_{x \to 0} \frac{\sqrt{x + ${c * c}} - ${c}}{x}`,
@@ -170,7 +170,7 @@ export const calculusReady: Unit = {
             solution: rationalisedLimit(c),
           };
         }
-        const x0 = rng.nonZero(-4, 5);
+        const x0 = rng.nonZero(-9, 9);
         return {
           prompt: "Find the limit. (It's the slope of $y = x^2$ at one point.)",
           tex: r`\lim_{h \to 0} \frac{(${x0} + h)^2 - ${paren(x0)}^2}{h}`,

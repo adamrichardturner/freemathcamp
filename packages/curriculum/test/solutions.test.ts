@@ -19,7 +19,7 @@ const spellings = (v: number): string[] => {
   if (q) out.push(`\\frac{${Math.abs(q[0])}}{${q[1]}}`, `${Math.abs(q[0])}/${q[1]}`, `${Math.floor(Math.abs(q[0]) / q[1])}\\frac{${Math.abs(q[0]) % q[1]}}{${q[1]}}`);
   const qp = rational(v / Math.PI);
   if (qp) out.push("\\pi");
-  for (const k of [2, 3, 5, 6, 7]) if (rational(v / Math.sqrt(k))) out.push(`\\sqrt{${k}}`, `\\sqrt${k}`);
+  for (const k of [2, 3, 5, 6, 7, 10, 11]) if (rational(v / Math.sqrt(k))) out.push(`\\sqrt{${k}}`, `\\sqrt${k}`);
   return out.map((s) => s.replace(/^-/, ""));
 };
 

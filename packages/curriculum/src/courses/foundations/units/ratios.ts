@@ -25,7 +25,10 @@ export const ratios: Unit = {
         tip("A ratio $a:b$ means the first quantity is $\\frac{a}{a+b}$ of the total."),
       ],
       generate: (rng, level) => {
-        const a = rng.int(1, 7), b = rng.int(1, 7);
+        const a = rng.int(1, 7);
+        let b = rng.int(1, 7);
+        // A 1 : 1 ratio has no larger share, and nothing to simplify to.
+        while (b === a) b = rng.int(1, 7);
         const g = gcd(a, b);
         const [p, q] = [a / g, b / g];
         if (level === 1) {

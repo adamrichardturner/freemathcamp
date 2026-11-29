@@ -42,7 +42,7 @@ export const sequences: Unit = {
           return {
             prompt: `Find the sum of the first $${n}$ terms of $${terms.join(", ")}, \\dots$`,
             answer: numberAnswer((n * (a1 + an)) / 2),
-            hints: [`Find the ${n}th term first.`, "S = n/2 × (first + last)."],
+            hints: [`Find term number $${n}$ first.`, "$S = \\frac{n}{2}(\\text{first} + \\text{last})$"],
             solution: [
               step("Find the common difference: subtract any term from the next.", `d = ${terms[1]} - ${paren(terms[0]!)} = ${d}`),
               step(`Find the last term, number $${n}$, with $a_n = a_1 + (n - 1)d$.`, r`a_{${n}} = ${a1} + ${n - 1}\times${paren(d)} = ${a1} + ${paren((n - 1) * d)} = ${an}`),
@@ -54,7 +54,7 @@ export const sequences: Unit = {
           prompt: `Find term number $${n}$ of the sequence $${terms.join(", ")}, \\dots$`,
           visual: level === 1 ? { type: "sequenceBars", terms } : undefined,
           answer: numberAnswer(a1 + (n - 1) * d),
-          hints: [`The common difference is ${d}.`, "a_n = a₁ + (n − 1)d"],
+          hints: [`The common difference is $${d}$.`, "$a_n = a_1 + (n - 1)d$"],
           solution: [
             step("Find the common difference: subtract any term from the next.", `d = ${terms[1]} - ${paren(terms[0]!)} = ${d}`),
             step(`To reach term $${n}$ from the first term you add $d$ a total of $${n - 1}$ times.`, r`a_n = a_1 + (n - 1)d`),
@@ -87,7 +87,7 @@ export const sequences: Unit = {
           return {
             prompt: `Find the sum to infinity of the geometric series with $a_1 = ${a}$ and $r = ${rr}$.`,
             answer: numberAnswer(a / (1 - rr)),
-            hints: ["|r| < 1, so the sum converges.", "S = a₁ / (1 − r)"],
+            hints: ["$|r| < 1$, so the sum converges.", "$S_\\infty = \\frac{a_1}{1 - r}$"],
             solution: [
               step(`The ratio $r = ${rr}$ is between $-1$ and $1$, so the terms shrink towards $0$ and the sum settles on a finite value.`, r`S_\infty = \frac{a_1}{1 - r}`),
               step("Work out the bottom first, as a fraction.", r`1 - ${paren(rr)} = ${num(1 - rr)} = ${texFrac(Math.round((1 - rr) * 100), 100)}`),
@@ -101,7 +101,7 @@ export const sequences: Unit = {
           visual: level === 1 && a1 > 0 ? { type: "sequenceBars", terms } : undefined,
           solutionVisual: level === 1 && a1 > 0 ? { type: "sequenceBars", terms: Array.from({ length: n }, (_, i) => a1 * ratio ** i) } : undefined,
           answer: numberAnswer(a1 * ratio ** (n - 1)),
-          hints: [`The common ratio is ${ratio}.`, "a_n = a₁ · r^(n−1)"],
+          hints: [`The common ratio is $${ratio}$.`, "$a_n = a_1 \\cdot r^{n - 1}$"],
           solution: [
             step("Find the common ratio: divide any term by the one before.", r`r = \frac{${terms[1]}}{${terms[0]}} = ${ratio}`),
             step(`To reach term $${n}$ you multiply the first term by $r$ a total of $${n - 1}$ times.`, r`a_n = a_1\cdot r^{n - 1}`),
@@ -126,13 +126,13 @@ export const sequences: Unit = {
         tip("Sigma notation is everywhere in calculus — integrals are defined as limits of these sums."),
       ],
       generate: (rng, level) => {
-        const a = rng.int(1, 5), b = rng.int(-3, 6), n = rng.int(level === 1 ? 3 : 5, level === 1 ? 5 : level === 2 ? 10 : 30);
+        const a = rng.int(1, 5), b = rng.nonZero(-3, 6), n = rng.int(level === 1 ? 3 : 5, level === 1 ? 5 : level === 2 ? 10 : 30);
         const total = (a * n * (n + 1)) / 2 + b * n;
         return {
           prompt: "Evaluate.",
           tex: r`\sum_{k=1}^{${n}} (${a === 1 ? "" : a}k ${b < 0 ? "-" : "+"} ${Math.abs(b)})`,
           answer: numberAnswer(total),
-          hints: [level === 1 ? "Write out each term and add them." : "Split it: a·Σk + Σb.", `Σk from 1 to ${n} = ${(n * (n + 1)) / 2}.`],
+          hints: [level === 1 ? "Write out each term and add them." : "Split it into a sum of the $k$ terms and a sum of the constants.", `$1 + 2 + \\dots + ${n} = ${(n * (n + 1)) / 2}$`],
           solution:
             level === 1
               ? [
@@ -140,7 +140,7 @@ export const sequences: Unit = {
                   step("Add them up.", `${joinSigned(Array.from({ length: n }, (_, i) => a * (i + 1) + b))} = ${total}`),
                 ]
               : [
-                  step(`Split it into two sums: $${a === 1 ? "" : a}$ lots of $\\sum k$, plus $${b}$ added $${n}$ times.`, r`\sum_{k=1}^{${n}} (${a === 1 ? "" : a}k ${b < 0 ? "-" : "+"} ${Math.abs(b)}) = ${a === 1 ? "" : a}\sum_{k=1}^{${n}} k ${b < 0 ? "-" : "+"} ${Math.abs(b)}\times${n}`),
+                  step(`Split it into two sums: ${a === 1 ? "" : `$${a}$ lots of `}$\\sum k$, ${b < 0 ? `minus $${-b}$ taken away` : `plus $${b}$ added`} $${n}$ times.`, r`\sum_{k=1}^{${n}} (${a === 1 ? "" : a}k ${b < 0 ? "-" : "+"} ${Math.abs(b)}) = ${a === 1 ? "" : a}\sum_{k=1}^{${n}} k ${b < 0 ? "-" : "+"} ${Math.abs(b)}\times${n}`),
                   step(`The sum $1 + 2 + \\dots + n$ is $\\frac{n(n + 1)}{2}$.`, r`\sum_{k=1}^{${n}} k = \frac{${n}\times${n + 1}}{2} = ${(n * (n + 1)) / 2}`),
                   step("Put it together.", r`${a}\times${(n * (n + 1)) / 2} ${b < 0 ? "-" : "+"} ${Math.abs(b) * n} = ${(a * n * (n + 1)) / 2} ${b < 0 ? "-" : "+"} ${Math.abs(b) * n} = ${total}`),
                 ],
@@ -177,7 +177,7 @@ export const sequences: Unit = {
             prompt: "Evaluate.",
             tex: r`\binom{${n}}{${k}}`,
             answer: numberAnswer(choose(n, k)),
-            hints: ["n! / (k! (n − k)!)", "Or read it from row n of Pascal's triangle."],
+            hints: ["$\\binom{n}{k} = \\frac{n!}{k!\\,(n - k)!}$", "Or read it from row $n$ of Pascal's triangle."],
             solution: [
               step(`$\\binom{${n}}{${k}}$ counts the ways to choose $${k}$ things from $${n}$. Most of the factorials cancel, leaving $${Math.min(k, n - k)}$ factors on top and bottom.`, r`\binom{n}{k} = \frac{n!}{k!\,(n - k)!}`),
               step("Cancel and multiply.", chooseSteps(n, k)),
@@ -191,7 +191,7 @@ export const sequences: Unit = {
         return {
           prompt: `Find the coefficient of $x^{${k}}$ in the expansion of $(${base})^{${n}}$.`,
           answer: numberAnswer(coefficient),
-          hints: [`The x^${k} term is C(${n}, ${k}) · (${b === 1 ? "" : b}x)^${k} · (${a})^${n - k}.`, "Keep track of the signs."],
+          hints: [`The $x^{${k}}$ term is $\\binom{${n}}{${k}}(${b === 1 ? "" : b}x)^{${k}}(${a})^{${n - k}}$.`, "Keep track of the signs."],
           solution: [
             step(`Each term of $(${base})^{${n}}$ picks the $x$ part some number of times and the constant the rest. For $x^{${k}}$, pick the $x$ part $${k}$ times and $${a}$ the other $${n - k}$.`, r`\binom{${n}}{${k}}(${b === 1 ? "" : b}x)^{${k}}(${a})^{${n - k}}`),
             step("Work out the binomial coefficient.", chooseSteps(n, k)),

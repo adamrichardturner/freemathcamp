@@ -83,12 +83,18 @@ export type Block =
 
 export type Answer =
   /** Accepts integers, decimals, fractions, mixed numbers, %, and small expressions like 2sqrt(3) or pi/4. */
-  | { kind: "number"; value: number; tolerance?: number; requireSimplest?: boolean; unit?: string }
+  | { kind: "number"; value: number; tolerance?: number; requireSimplest?: boolean; unit?: string; form?: AnswerForm }
   /** Unordered list of numbers, e.g. roots of a quadratic. */
   | { kind: "set"; values: number[]; tolerance?: number }
   /** Ordered tuple, e.g. a coordinate pair (x, y). */
   | { kind: "tuple"; values: number[]; tolerance?: number }
   | { kind: "choice"; correct: number };
+
+/**
+ * How a number answer has to be written, for questions that are about the form itself ("write as a decimal"):
+ * a plain decimal (0.75), a single fraction (7/4) or a mixed number (1 3/4). A whole number satisfies all three.
+ */
+export type AnswerForm = "decimal" | "fraction" | "mixed";
 
 export interface Problem {
   prompt: Md;

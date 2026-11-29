@@ -1,11 +1,11 @@
 import { example, key, numberAnswer, rule, step, text, tip, visual, warn } from "../../../core/builders";
-import { gcd, linear, paren, poly, round, simplifyRoot, texRoot } from "../../../core/math";
+import { gcd, linear, paren, poly, round, simplifyRoot, texRoot, pythagoreanTriples } from "../../../core/math";
 import type { Unit, Visual } from "../../../core/types";
 import { lines, type Step } from "../../../core/working";
 
 const r = String.raw;
 
-const triples: [number, number, number][] = [[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [6, 8, 10], [9, 12, 15], [20, 21, 29]];
+const triples = pythagoreanTriples;
 
 export const geometry: Unit = {
   id: "geometry",
@@ -176,16 +176,16 @@ export const geometry: Unit = {
       generate: (rng, level) => {
         const b = rng.int(3, 15), h = rng.int(2, 12);
         const shapes: [string, number, Step[]][] = [
-          [`a rectangle ${b} by ${h}. Find its **area**.`, b * h, [
+          [`A rectangle measures $${b}$ by $${h}$. Find its **area**.`, b * h, [
             step("The area of a rectangle is length times width: the number of unit squares that fit inside.", r`A = l\times w`),
             step("Substitute.", r`A = ${b}\times${h} = ${b * h}`),
           ]],
-          [`a rectangle ${b} by ${h}. Find its **perimeter**.`, 2 * (b + h), [
+          [`A rectangle measures $${b}$ by $${h}$. Find its **perimeter**.`, 2 * (b + h), [
             step("The perimeter is the distance all the way round: two lengths and two widths.", r`P = 2(l + w)`),
             step("Add one length and one width.", `${b} + ${h} = ${b + h}`),
             step("Double it for the other two sides.", r`P = 2\times${b + h} = ${2 * (b + h)}`),
           ]],
-          [`a triangle with base ${b} and height ${h}. Find its **area**.`, (b * h) / 2, [
+          [`A triangle has base $${b}$ and height $${h}$. Find its **area**.`, (b * h) / 2, [
             step("A triangle is half of a rectangle with the same base and height.", r`A = \tfrac12\times b\times h`),
             step("Multiply the base by the height.", r`${b}\times${h} = ${b * h}`),
             step("Halve it.", r`A = ${b * h}\div2 = ${(b * h) / 2}`),
@@ -193,7 +193,7 @@ export const geometry: Unit = {
         ];
         if (level >= 2) {
           const a2 = rng.int(2, 10);
-          shapes.push([`a trapezoid with parallel sides ${a2} and ${b}, height ${h}. Find its **area**.`, ((a2 + b) * h) / 2, [
+          shapes.push([`A trapezoid has parallel sides $${a2}$ and $${b}$, and height $${h}$. Find its **area**.`, ((a2 + b) * h) / 2, [
             step("A trapezoid's area is the average of the parallel sides times the height.", r`A = \tfrac12(a + b)\times h`),
             step("Add the parallel sides.", `${a2} + ${b} = ${a2 + b}`),
             step("Multiply by the height, then halve.", r`A = \tfrac12\times${a2 + b}\times${h} = ${(a2 + b) * h}\div2 = ${((a2 + b) * h) / 2}`),
@@ -201,7 +201,7 @@ export const geometry: Unit = {
         }
         const [desc, ans, work] = rng.pick(shapes);
         return {
-          prompt: `Consider ${desc}`,
+          prompt: desc,
           answer: numberAnswer(ans),
           hints: ["Pick the right formula.", "Check: are you measuring around (perimeter) or inside (area)?"],
           solution: work,
@@ -228,9 +228,9 @@ export const geometry: Unit = {
         const askArea = rng.chance(0.5);
         const ans = askArea ? Math.PI * rad * rad : 2 * Math.PI * rad;
         return {
-          prompt: `A circle has ${useDiam ? `diameter $${2 * rad}$` : `radius $${rad}$`}. Find its ${askArea ? "area" : "circumference"} to 2 d.p. (or in terms of π, e.g. ${askArea ? rad * rad : 2 * rad}pi).`,
+          prompt: `A circle has ${useDiam ? `diameter $${2 * rad}$` : `radius $${rad}$`}. Find its ${askArea ? "area" : "circumference"}, to 2 d.p. or exactly in terms of $\\pi$.`,
           answer: numberAnswer(ans, { tolerance: 0.0006 }),
-          inputHint: "e.g. 12.57 or 4pi",
+          inputHint: "e.g. 15.71 or 5pi",
           hints: [useDiam ? `The radius is ${rad}.` : "Use the radius directly.", askArea ? "A = πr²" : "C = 2πr"],
           solution: [
             ...(useDiam ? [step("The radius is half the diameter.", r`r = ${2 * rad}\div2 = ${rad}`)] : []),
@@ -260,35 +260,36 @@ export const geometry: Unit = {
       generate: (rng, level) => {
         const l = rng.int(2, 10), w = rng.int(2, 10), h = rng.int(2, 12), rad = rng.int(1, 6);
         const piTimes = (n: number, d = 1) => (d === 1 || n % d === 0 ? `${n / d === 1 ? "" : n / d}\\pi` : r`\frac{${n / gcd(n, d)}}{${d / gcd(n, d)}}\pi`);
-        const shapes: [string, number, Step[]][] = [[`a box ${l} × ${w} × ${h}`, l * w * h, [
+        const shapes: [string, number, Step[]][] = [[`a box measuring $${l} \\times ${w} \\times ${h}$`, l * w * h, [
           step("The volume of a box is length × width × height: the area of the base times the height.", r`V = l\times w\times h`),
           step("Find the area of the base.", r`${l}\times${w} = ${l * w}`),
           step("Multiply by the height.", r`V = ${l * w}\times${h} = ${l * w * h}`),
         ]]];
         if (level >= 2)
-          shapes.push([`a cylinder with radius ${rad} and height ${h}`, Math.PI * rad * rad * h, [
+          shapes.push([`a cylinder with radius $${rad}$ and height $${h}$`, Math.PI * rad * rad * h, [
             step("A cylinder is a circle stacked up: base area $\\pi r^2$ times the height.", r`V = \pi r^2 h`),
             step("Substitute.", r`V = \pi\times${rad}^2\times${h} = \pi\times${rad * rad}\times${h} = ${piTimes(rad * rad * h)}`),
             step("Use $\\pi \\approx 3.14159$ and round to 2 decimal places.", r`${piTimes(rad * rad * h)} \approx ${round(Math.PI * rad * rad * h, 2)}`),
           ]]);
         if (level === 3)
           shapes.push(
-            [`a cone with radius ${rad} and height ${h}`, (Math.PI * rad * rad * h) / 3, [
+            [`a cone with radius $${rad}$ and height $${h}$`, (Math.PI * rad * rad * h) / 3, [
               step("A cone holds exactly a third of the cylinder with the same base and height.", r`V = \tfrac13\pi r^2 h`),
               step("Substitute.", r`V = \tfrac13\times\pi\times${rad}^2\times${h} = \tfrac13\times${rad * rad * h}\pi = ${piTimes(rad * rad * h, 3)}`),
               step("Use $\\pi \\approx 3.14159$ and round to 2 decimal places.", r`${piTimes(rad * rad * h, 3)} \approx ${round((Math.PI * rad * rad * h) / 3, 2)}`),
             ]],
-            [`a sphere with radius ${rad}`, (4 / 3) * Math.PI * rad ** 3, [
+            [`a sphere with radius $${rad}$`, (4 / 3) * Math.PI * rad ** 3, [
               step("The volume of a sphere is four-thirds of $\\pi$ times the radius cubed.", r`V = \tfrac43\pi r^3`),
               step("Substitute.", r`V = \tfrac43\times\pi\times${rad}^3 = \tfrac43\times${rad ** 3}\pi = ${piTimes(4 * rad ** 3, 3)}`),
               step("Use $\\pi \\approx 3.14159$ and round to 2 decimal places.", r`${piTimes(4 * rad ** 3, 3)} \approx ${round((4 / 3) * Math.PI * rad ** 3, 2)}`),
             ]],
           );
         const [desc, ans, work] = rng.pick(shapes);
+        const curved = !desc.startsWith("a box");
         return {
-          prompt: `Find the volume of ${desc} (2 d.p. if needed).`,
+          prompt: `Find the volume of ${desc}${curved ? ", to 2 d.p. or exactly in terms of $\\pi$" : ""}.`,
           answer: numberAnswer(ans, { tolerance: 0.0006 }),
-          inputHint: "e.g. 282.74 or 90pi",
+          inputHint: curved ? "e.g. 53.41 or 17pi" : undefined,
           hints: ["Find the area of the base, then multiply by the height.", "Cones and pyramids: divide by 3."],
           solution: work,
         };
@@ -309,7 +310,8 @@ export const geometry: Unit = {
         visual({ type: "functionPlot", functions: [{ fn: (x) => (x >= -2 && x <= 4 ? -2 + ((x + 2) * 8) / 6 : NaN), tone: "primary" }], points: [{ x: -2, y: -2, label: "(-2, -2)" }, { x: 4, y: 6, label: "(4, 6)" }, { x: 1, y: 2, label: "M(1, 2)", tone: "accent" }], viewBox: { x: [-5, 7], y: [-4, 8] } }, "Gaps 6 and 8, so $d = 10$."),
       ],
       generate: (rng, level) => {
-        const [a, b] = rng.pick(triples);
+        // Shorter triples keep both points close enough to the origin to picture.
+        const [a, b] = rng.pick(triples.filter(([, , c]) => c <= 29));
         const x1 = rng.int(-6, 4), y1 = rng.int(-6, 4);
         const sx = rng.sign(), sy = rng.sign();
         const x2 = x1 + sx * a, y2 = y1 + sy * b;

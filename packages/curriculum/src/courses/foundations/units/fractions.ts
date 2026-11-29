@@ -52,10 +52,10 @@ export const fractions: Unit = {
             ],
           };
         return {
-          prompt: `Which point on the number line shows $\\frac{${n}}{${d}}$? Enter its decimal value (to 2 d.p.).`,
+          prompt: `The number line from $0$ to $1$ is cut into $${d}$ equal parts. Write $\\frac{${n}}{${d}}$ as a decimal (to 2 d.p.).`,
           visual: { type: "numberLine", min: 0, max: 1, step: 1 / d },
-          answer: numberAnswer(n / d, { tolerance: 0.006 }),
-          inputHint: "e.g. 0.38 or 3/8",
+          answer: numberAnswer(n / d, { tolerance: 0.006, form: "decimal" }),
+          inputHint: "e.g. 0.38",
           hints: [`The interval 0–1 is cut into ${d} equal parts.`, `Divide: ${n} ÷ ${d}.`],
           solution: [
             step(`The line from $0$ to $1$ is cut into $${d}$ equal steps, each worth $\\frac{1}{${d}}$. The point $\\frac{${n}}{${d}}$ is $${n}$ step${n === 1 ? "" : "s"} along from $0$.`),
@@ -165,8 +165,11 @@ export const fractions: Unit = {
         warn("Never add denominators: $\\frac{1}{2} + \\frac{1}{3} \\neq \\frac{2}{5}$."),
       ],
       generate: (rng, level) => {
-        const [a, b] = properFraction(rng, level), [c, d] = properFraction(rng, level);
+        const [a, b] = properFraction(rng, level);
+        let [c, d] = properFraction(rng, level);
         const sub = rng.chance(0.4);
+        // Taking a fraction from itself leaves nothing to work out.
+        while (sub && a * d === b * c) [c, d] = properFraction(rng, level);
         const L = lcm(b, d);
         const top = sub ? a * (L / b) - c * (L / d) : a * (L / b) + c * (L / d);
         return {
@@ -299,7 +302,7 @@ export const fractions: Unit = {
           ? {
               prompt: "Write as an improper fraction.",
               tex: r`${w}\tfrac{${n}}{${d}}`,
-              answer: numberAnswer((w * d + n) / d),
+              answer: numberAnswer((w * d + n) / d, { form: "fraction" }),
               inputHint: fracHint,
               hints: [`Multiply the whole number by the denominator: ${w} × ${d}.`, `Add the numerator ${n}.`],
               solution: [
@@ -312,9 +315,9 @@ export const fractions: Unit = {
               ],
             }
           : {
-              prompt: "Write as a mixed number (e.g. 2 1/3).",
+              prompt: "Write as a mixed number.",
               tex: r`\frac{${w * d + n}}{${d}}`,
-              answer: numberAnswer((w * d + n) / d),
+              answer: numberAnswer((w * d + n) / d, { form: "mixed" }),
               inputHint: "e.g. 2 1/3",
               hints: [`How many times does ${d} go into ${w * d + n}?`, "The remainder becomes the numerator."],
               solution: [

@@ -1,5 +1,5 @@
 import { example, math, numberAnswer, rule, step, text, tip, visual, warn } from "../../../core/builders";
-import { num, round, texFrac } from "../../../core/math";
+import { gcd, num, range, round, texFrac } from "../../../core/math";
 import type { Unit } from "../../../core/types";
 import { chunkDivision, columnAddition, columnSubtraction, decimalPlaces, partialProducts, simplifyStep, type Step } from "../../../core/working";
 
@@ -59,7 +59,7 @@ export const decimals: Unit = {
         if (rng.chance(0.5))
           return {
             prompt: `Write $${texFrac(n, 10 ** dp, false)}$ as a decimal.`,
-            answer: numberAnswer(value),
+            answer: numberAnswer(value, { form: "decimal" }),
             hints: [`The denominator ${10 ** dp} has ${dp} zero${dp > 1 ? "s" : ""}, so use ${dp} decimal place${dp > 1 ? "s" : ""}.`],
             solution: [
               step(`The denominator $${10 ** dp}$ has $${dp}$ zero${dp > 1 ? "s" : ""}, so the decimal has $${dp}$ digit${dp > 1 ? "s" : ""} after the point: its last digit sits in the **${PLACES[dp - 1]}** place.`),
@@ -149,7 +149,9 @@ export const decimals: Unit = {
         tip("Memorise the classics: $\\frac12 = 50\\%$, $\\frac14 = 25\\%$, $\\frac15 = 20\\%$, $\\frac{1}{10} = 10\\%$, $\\frac13 \\approx 33.3\\%$."),
       ],
       generate: (rng, level) => {
-        const pairs: [number, number][] = level === 1 ? [[1, 2], [1, 4], [3, 4], [1, 5], [2, 5], [1, 10], [7, 10]] : level === 2 ? [[3, 20], [7, 25], [9, 50], [3, 8], [5, 8], [11, 20]] : [[1, 8], [7, 8], [13, 40], [17, 25], [1, 16], [3, 16]];
+        // Denominators made of 2s and 5s only, so every fraction is a decimal that stops.
+        const denominators = level === 1 ? [2, 4, 5, 10] : level === 2 ? [20, 25, 50] : [8, 16, 40];
+        const pairs = denominators.flatMap((den) => range(1, den - 1).filter((top) => gcd(top, den) === 1).map((top) => [top, den] as [number, number]));
         const [n, d] = rng.pick(pairs);
         const pct = round((n / d) * 100, 4);
         const mode = rng.int(0, 2);
@@ -176,7 +178,7 @@ export const decimals: Unit = {
         if (mode === 1)
           return {
             prompt: `Write $${pct}\\%$ as a decimal.`,
-            answer: numberAnswer(n / d),
+            answer: numberAnswer(n / d, { form: "decimal" }),
             hints: ["Percent means per hundred: divide by 100."],
             solution: [
               step(`Percent means "per hundred", so $${pct}\\%$ is $${pct}$ divided by $100$.`, r`${pct}\% = \frac{${pct}}{100}`),
@@ -185,7 +187,7 @@ export const decimals: Unit = {
           };
         return {
           prompt: `Write $${pct}\\%$ as a fraction in simplest form.`,
-          answer: numberAnswer(n / d, { requireSimplest: true }),
+          answer: numberAnswer(n / d, { requireSimplest: true, form: "fraction" }),
           inputHint: "e.g. 7/20",
           hints: [`Write it over 100: $\\frac{${pct}}{100}$.`, "Simplify (clear any decimals first)."],
           solution: [

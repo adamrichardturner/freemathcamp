@@ -1,5 +1,5 @@
 import { gcd } from "./math";
-import type { Answer } from "./types";
+import type { Answer, AnswerForm } from "./types";
 
 /**
  * Safe arithmetic evaluator for learner input. Supports + - * / ^, parentheses,
@@ -165,6 +165,34 @@ const inSimplestForm = (raw: string) => {
   return gcd(Number(m[1]), Number(m[2])) === 1;
 };
 
+/** Whether a correct value was also written the way the question asked for. */
+const FORMS: Record<AnswerForm, { pattern: RegExp; feedback: string }> = {
+  decimal: { pattern: /^[-+]?(\d+\.?\d*|\.\d+)$/, feedback: "Right value — now write it as a decimal." },
+  fraction: { pattern: /^-?\d+(\s*\/\s*\d+)?$/, feedback: "Right value — now write it as a single fraction, like 7/4." },
+  mixed: { pattern: /^-?\d+(\s+\d+\s*\/\s*\d+)?$/, feedback: "Right value — now write it as a mixed number, like 1 3/4." },
+};
+
+/** n/d for a value that is a simple fraction (denominator up to `maxDenominator`), else null. */
+const asFraction = (x: number, maxDenominator = 1000): [number, number] | null => {
+  for (let d = 1; d <= maxDenominator; d++) {
+    const n = Math.round(x * d);
+    if (Math.abs(n / d - x) < 1e-9) return [n, d];
+  }
+  return null;
+};
+
+/** A multiple of pi or of a small square root, written the way a learner types it: 2pi, pi/3, 5sqrt(3), sqrt(2)/2. */
+const asExact = (x: number): string | null => {
+  const units: [number, string][] = [[Math.PI, "pi"], ...[2, 3, 5, 6, 7, 10, 11].map((k) => [Math.sqrt(k), `sqrt(${k})`] as [number, string])];
+  for (const [unit, name] of units) {
+    const q = asFraction(x / unit, 12);
+    if (!q || q[0] === 0) continue;
+    const [n, d] = q;
+    return `${n === 1 ? "" : n === -1 ? "-" : n}${name}${d === 1 ? "" : `/${d}`}`;
+  }
+  return null;
+};
+
 export type CheckResult = { correct: boolean; feedback?: string };
 
 export const checkAnswer = (answer: Answer, raw: string): CheckResult => {
@@ -179,6 +207,7 @@ export const checkAnswer = (answer: Answer, raw: string): CheckResult => {
       const ok = close(v, answer.value, answer.tolerance ?? 1e-6);
       if (ok && answer.requireSimplest && !inSimplestForm(raw))
         return { correct: false, feedback: "Right value — now simplify it fully." };
+      if (ok && answer.form && !FORMS[answer.form].pattern.test(normalize(cleaned))) return { correct: false, feedback: FORMS[answer.form].feedback };
       return { correct: ok };
     }
     case "set":
@@ -201,17 +230,30 @@ export const checkAnswer = (answer: Answer, raw: string): CheckResult => {
   }
 };
 
-/** Human-readable correct answer, used on reveal. */
+/**
+ * Human-readable correct answer, used on reveal. Plain text a learner could
+ * type back: a value that is a fraction but not a short decimal (1/3) is shown
+ * as the fraction, and answers asked for in a form are shown in that form.
+ */
 export const formatAnswer = (answer: Answer, choices?: string[]) => {
-  const fmt = (x: number) => `${Math.round(x * 1e6) / 1e6}`;
+  const fmt = (x: number, form?: AnswerForm | "simplest") => {
+    const rounded = Math.round(x * 1e6) / 1e6;
+    const q = asFraction(x);
+    if (!q && form !== "decimal") return asExact(x) ?? `${rounded}`;
+    if (!q || q[1] === 1 || form === "decimal") return `${rounded}`;
+    const [n, d] = q;
+    if (form === "mixed" && Math.abs(n) > d) return `${n < 0 ? "-" : ""}${Math.floor(Math.abs(n) / d)} ${Math.abs(n) % d}/${d}`;
+    // Without a form, keep decimals that terminate quickly (0.75) and switch to a fraction for the rest (1/3).
+    return form || Math.abs(x * 1e4 - Math.round(x * 1e4)) > 1e-9 ? `${n}/${d}` : `${rounded}`;
+  };
   switch (answer.kind) {
     case "choice":
       return choices?.[answer.correct] ?? "";
     case "number":
-      return `${fmt(answer.value)}${answer.unit ? (answer.unit === "%" ? "%" : ` ${answer.unit}`) : ""}`;
+      return `${fmt(answer.value, answer.form ?? (answer.requireSimplest ? "simplest" : undefined))}${answer.unit ? (answer.unit === "%" ? "%" : ` ${answer.unit}`) : ""}`;
     case "set":
-      return answer.values.map(fmt).join(", ");
+      return answer.values.map((v) => fmt(v)).join(", ");
     case "tuple":
-      return `(${answer.values.map(fmt).join(", ")})`;
+      return `(${answer.values.map((v) => fmt(v)).join(", ")})`;
   }
 };

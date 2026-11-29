@@ -58,7 +58,7 @@ export const polynomials: Unit = {
         const which = rng.int(0, 2);
         const names = ["x^2", "x", "constant"];
         return {
-          prompt: `Simplify, then give the coefficient of the ${which === 2 ? "**constant** term" : `$${names[which]}$ term`}.`,
+          prompt: `Simplify, then give the ${which === 2 ? "**constant** term" : `coefficient of the $${names[which]}$ term`}.`,
           tex: r`(${quadratic(p[0]!, p[1]!, p[2]!)}) ${sub ? "-" : "+"} (${quadratic(q[0]!, q[1]!, q[2]!)})`,
           answer: numberAnswer(res[which]!),
           hints: [sub ? "Change the sign of every term in the second bracket." : "Remove the brackets.", "Combine like terms."],
@@ -71,7 +71,7 @@ export const polynomials: Unit = {
               "Combine like terms: add the coefficients of each power of $x$.",
               lines(...[0, 1, 2].map((i) => r`${["x^2", "x", r`\text{numbers}`][i]}\text{: } & ${p[i]} + ${paren(sub ? -q[i]! : q[i]!)} = ${res[i]}`)),
             ),
-            step(`So the result is $${quadratic(res[0]!, res[1]!, res[2]!)}$, and the coefficient of the ${which === 2 ? "constant term" : `$${names[which]}$ term`} is $${res[which]}$.`),
+            step(`So the result is $${quadratic(res[0]!, res[1]!, res[2]!)}$, and the ${which === 2 ? "constant term" : `coefficient of the $${names[which]}$ term`} is $${res[which]}$.`),
           ],
         };
       },
@@ -143,7 +143,7 @@ export const polynomials: Unit = {
         return {
           prompt: "Factor completely.",
           tex,
-          ...multipleChoice(rng, `$${gcfTex}(${inner})$`, [`$${g}(${poly([[m, power ? `x^{${power + 1}}` : "x"], [n, ""]])})$`, `$${gcfTex}(${mOdd})$`, `$${power ? "x" : "1"}(${poly([[g * m, "x"], [g * n, ""]])})$`]),
+          ...multipleChoice(rng, `$${gcfTex}(${inner})$`, [`$${g}(${poly([[m, power ? `x^{${power + 1}}` : "x"], [n, ""]])})$`, `$${gcfTex}(${mOdd})$`, power ? `$x(${poly([[g * m, "x"], [g * n, ""]])})$` : `$${g}(${poly([[m, "x"], [g * n, ""]])})$`]),
           hints: [`What's the largest number dividing ${Math.abs(g * m)} and ${Math.abs(g * n)}?`, power ? "Also take out the lowest power of x." : "Divide each term by it."],
           solution: [
             step(`Find the biggest number that divides both coefficients: $${Math.abs(g * m)} = ${g}\\times${Math.abs(m)}$ and $${Math.abs(g * n)} = ${g}\\times${Math.abs(n)}$, so it's $${g}$.`),
@@ -187,13 +187,16 @@ export const polynomials: Unit = {
             ],
           };
         }
-        const correct = `$${factor(-p)}${factor(-q)}$`;
+        // Brackets always go in the same order, so the same factorisation written the other way round
+        // can never appear as a second, "wrong" option.
+        const pair = (r1: number, r2: number) => `${factor(Math.max(r1, r2))}${factor(Math.min(r1, r2))}`;
+        const correct = `$${pair(-p, -q)}$`;
         return {
           prompt: "Factor.",
           tex: quadratic(1, p + q, p * q),
-          ...multipleChoice(rng, correct, [`$${factor(p)}${factor(q)}$`, `$${factor(-p)}${factor(q)}$`, `$${factor(p)}${factor(-q)}$`, `$${factor(-p * q === 0 ? 1 : -(p * q))}${factor(-1)}$`]),
+          ...multipleChoice(rng, correct, [`$${pair(p, q)}$`, `$${pair(-p, q)}$`, `$${pair(p, -q)}$`, `$${pair(-(p * q), -1)}$`, `$${pair(-p - 1, -q)}$`]),
           hints: [`Find two numbers with product ${p * q} and sum ${p + q}.`],
-          solution: [...productSum(p, q), step("Each number goes in a bracket with $x$.", `${quadratic(1, p + q, p * q)} = ${factor(-p)}${factor(-q)}`)],
+          solution: [...productSum(p, q), step("Each number goes in a bracket with $x$.", `${quadratic(1, p + q, p * q)} = ${pair(-p, -q)}`)],
         };
       },
     },
@@ -386,7 +389,7 @@ export const polynomials: Unit = {
       generate: (rng, level) => {
         const n = rng.pick([2, 3, 5, 6, 7]);
         if (level === 1) {
-          const m = rng.int(1, 4), k = n * m; // k/√n = m√n
+          const m = rng.int(1, 6), k = n * m; // k/√n = m√n
           const root = (c: number, v: number) => `${c === 1 ? "" : c}\\sqrt{${v}}`;
           return {
             prompt: "Rationalise the denominator and simplify.",
@@ -415,8 +418,8 @@ export const polynomials: Unit = {
             ],
           };
         }
-        const c = rng.int(1, 5);
-        if (rng.chance(0.4)) {
+        const c = rng.int(1, 12);
+        if (rng.chance(0.5)) {
           const a = rng.int(2, 9);
           return {
             prompt: "Multiply out the conjugates.",
@@ -570,7 +573,7 @@ export const polynomials: Unit = {
         key("That last example is the first step in finding the derivative of $\\frac1x$. You'll combine fractions like this again and again in calculus."),
       ],
       generate: (rng, level) => {
-        const p = rng.int(1, 7);
+        const p = rng.int(1, 12);
         let q = rng.nonZero(-6, 6);
         while (q === p || q === -p) q = rng.nonZero(-6, 6);
         if (level === 1)
