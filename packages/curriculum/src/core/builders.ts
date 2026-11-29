@@ -1,3 +1,4 @@
+import { checkAnswer } from "./answers";
 import { round } from "./math";
 import type { Rng } from "./rng";
 import type { Answer, Block, Md, Visual } from "./types";
@@ -38,3 +39,9 @@ export const example = (problem: Md, steps: (Md | [Md, string])[], title?: strin
 
 /** Solution step helper. */
 export const step = (md: Md, tex?: string) => (tex ? { md, tex } : { md });
+
+/**
+ * A format hint for the answer box ("e.g. 30, 150") that never happens to be
+ * the answer: the first example that would be marked wrong is used.
+ */
+export const egHint = (answer: Answer, ...examples: string[]) => `e.g. ${examples.find((e) => !checkAnswer(answer, e).correct) ?? examples[0]}`;

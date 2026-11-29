@@ -1,4 +1,4 @@
-import { checkAnswer, formatAnswer, generateProblem, getExercise, type ExerciseRef, type LearningMode } from "@fmc/curriculum";
+import { checkAnswer, formatAnswer, freshSeed, generateProblem, getExercise, type ExerciseRef, type LearningMode } from "@fmc/curriculum";
 import { Effect } from "effect";
 import {
   addDays,
@@ -133,7 +133,9 @@ const resolveItem = (userId: string, session: PracticeSession, ref: ExerciseRef,
         cleanSolve: x.clean_solve,
         components: { errors: 0, hints: 0, time: 0 },
       }));
-      const nextItem: PracticeItem = { seed: newSeed(), level: nextLevel(item.level, signals) };
+      const level = nextLevel(item.level, signals);
+      // Never ask the same question twice in one session: redraw the seed until it gives a new one.
+      const nextItem: PracticeItem = { seed: freshSeed(ref.exercise, level, itemsOf(session), newSeed), level };
       yield* practice.appendItem(session.id, nextItem);
       next = { index: index + 1, ...nextItem };
     }

@@ -1,5 +1,5 @@
 import { example, key, math, multipleChoice, numberAnswer, rule, step, text, tip, visual, warn } from "../../../core/builders";
-import { formatThousands, gcd, isPrime, lcm, primeFactors, texPrimeFactorization } from "../../../core/math";
+import { formatThousands, gcd, isPrime, lcm, primeFactors, range, texPrimeFactorization } from "../../../core/math";
 import type { Unit } from "../../../core/types";
 import { chunkDivision, columnAddition, columnSubtraction, lines, partialProducts, skipCount } from "../../../core/working";
 
@@ -237,8 +237,10 @@ export const arithmetic: Unit = {
         example("List all factors of $36$.", ["Pairs: $1\\times36,\\ 2\\times18,\\ 3\\times12,\\ 4\\times9,\\ 6\\times6$.", "Factors: $1, 2, 3, 4, 6, 9, 12, 18, 36$ — nine in total."]),
       ],
       generate: (rng, level) => {
-        const n = rng.pick(level === 1 ? [12, 18, 20, 24, 16, 30] : level === 2 ? [36, 48, 60, 42, 54, 72] : [84, 90, 96, 100, 120, 144]);
-        const factors = Array.from({ length: n }, (_, i) => i + 1).filter((f) => n % f === 0);
+        // Every number in the level's range with enough factors to make both kinds of question worth asking.
+        const [lo, hi, atLeast] = level === 1 ? [10, 40, 4] : level === 2 ? [36, 90, 6] : [80, 160, 8];
+        const n = rng.pick(range(lo, hi).filter((m) => factorsOf(m).length >= atLeast));
+        const factors = factorsOf(n);
         if (rng.chance(0.5)) {
           return {
             prompt: `How many factors does $${n}$ have (including $1$ and $${n}$)?`,
@@ -314,7 +316,8 @@ export const arithmetic: Unit = {
         const correct = `$${texPrimeFactorization(n)}$`;
         const wrong1 = `$${texPrimeFactorization(n * 2)}$`;
         const wrong2 = `$${texPrimeFactorization(Math.max(2, n / largest))} \\cdot ${largest * largest}$`;
-        const wrong3 = `$${texPrimeFactorization(n / ps[0]!)}$`;
+        // Drop the smallest prime (not a random one), so the same number always comes with the same options.
+        const wrong3 = `$${texPrimeFactorization(n / primeFactors(n)[0]!)}$`;
         return rng.chance(0.5)
           ? {
               prompt: `Which is the prime factorization of $${n}$?`,
@@ -379,6 +382,11 @@ export const arithmetic: Unit = {
     },
   ],
 };
+
+/** Every factor of n, smallest first. */
+function factorsOf(n: number) {
+  return range(1, n).filter((f) => n % f === 0);
+}
 
 function ordinal(n: number) {
   const s = ["th", "st", "nd", "rd"];

@@ -311,10 +311,11 @@ export const functionsUnit: Unit = {
         tip("Try the other parent functions in the explorer: $|x|$, $\\sqrt{x}$, $\\sin x$, $e^x$."),
       ],
       generate: (rng, level) => {
-        const h = rng.int(-5, 5), k = rng.int(-5, 5);
+        // A shift of 0 is no shift at all, so neither direction is ever 0.
+        const h = rng.nonZero(-5, 5), k = rng.nonZero(-5, 5);
         if (level === 1) {
           const vertical = rng.chance(0.5);
-          const amt = vertical ? k || 3 : h || 2;
+          const amt = rng.nonZero(-9, 9);
           const correct = vertical ? (amt > 0 ? `Up ${amt}` : `Down ${-amt}`) : amt > 0 ? `Right ${amt}` : `Left ${-amt}`;
           const tex = vertical ? `y = x^2 ${amt < 0 ? "-" : "+"} ${Math.abs(amt)}` : `y = (x ${amt < 0 ? "+" : "-"} ${Math.abs(amt)})^2`;
           return {

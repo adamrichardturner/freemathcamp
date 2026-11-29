@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decimalAnswer } from "../src/core/builders";
-import { checkAnswer, courses, createRng, evaluate, generateProblem, getGraph, unlockedLessons, type Answer, type Level } from "../src";
+import { checkAnswer, courses, createRng, evaluate, formatAnswer, generateProblem, getGraph, unlockedLessons, type Answer, type Level } from "../src";
 
 /** The text a perfect learner would type for an answer. */
 const idealInput = (a: Answer): string => {
@@ -8,7 +8,8 @@ const idealInput = (a: Answer): string => {
     case "choice":
       return `${a.correct}`;
     case "number":
-      return `${a.value}`;
+      // An answer asked for in a particular form is typed in that form.
+      return a.form ? formatAnswer({ ...a, unit: undefined }) : `${a.value}`;
     case "set":
     case "tuple":
       return a.values.join(", ");

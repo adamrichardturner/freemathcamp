@@ -1,5 +1,5 @@
 import { example, math, multipleChoice, numberAnswer, rule, step, text, tip, visual, warn } from "../../../core/builders";
-import { paren, simplifyRoot, texFrac, texRoot } from "../../../core/math";
+import { paren, range, texFrac, texRoot } from "../../../core/math";
 import type { Unit } from "../../../core/types";
 import { chain, type Step } from "../../../core/working";
 
@@ -35,28 +35,34 @@ export const exponents: Unit = {
         warn("Brackets matter: $(-3)^2 = 9$, but $-3^2 = -(3^2) = -9$. The exponent only touches what it's attached to."),
       ],
       generate: (rng, level) => {
-        const b = level === 1 ? rng.int(2, 5) : rng.int(-6, 9) || 2;
-        const n = level === 1 ? rng.int(2, 3) : rng.int(2, 4);
+        // Level 1 sticks to powers small enough to work out by hand: squares, cubes and a few higher powers.
+        const easy: [number, number][] = [...range(2, 15).map((x) => [x, 2] as [number, number]), ...range(2, 6).map((x) => [x, 3] as [number, number]), [2, 4], [3, 4], [2, 5], [2, 6], [10, 3], [10, 4]];
+        // Past level 1 the base can be negative; 0 and ±1 are left out because their powers are no work at all.
+        const [b, n] = level === 1 ? rng.pick(easy) : [rng.pick([...range(-6, -2), ...range(2, 9)]), rng.int(2, 4)];
         if (level === 3 && rng.chance(0.5)) {
-          const base = rng.int(2, 5);
+          const base = rng.int(2, 9), sq = base * base;
+          const unbracketed = step(`In $-${base}^2$ the power belongs only to the $${base}$: square it first, then make it negative.`, r`-${base}^2 = -(${base}\times${base}) = -${sq}`);
+          const bracketed = step(`In $(-${base})^2$ the brackets square the whole negative number, and a negative times a negative is positive.`, r`(-${base})^2 = (-${base})\times(-${base}) = ${sq}`);
+          const [tex, value, last] = rng.pick<[string, number, Step]>([
+            [`-${base}^2 + (-${base})^2`, 0, step("Add the two parts.", r`-${sq} + ${sq} = 0`)],
+            [`-${base}^2 - (-${base})^2`, -2 * sq, step("Subtract the second part from the first.", r`-${sq} - ${sq} = ${-2 * sq}`)],
+            [`(-${base})^2 - ${base}^2`, 0, step(`Here $${base}^2 = ${sq}$ is taken away from the first part.`, r`${sq} - ${sq} = 0`)],
+            [`(-${base})^2 + ${base}^2`, 2 * sq, step(`Add $${base}^2 = ${sq}$ to the first part.`, r`${sq} + ${sq} = ${2 * sq}`)],
+          ]);
           return {
             prompt: "Evaluate (mind the brackets).",
-            tex: `-${base}^${2} + (-${base})^2`,
-            answer: numberAnswer(0),
+            tex,
+            answer: numberAnswer(value),
             hints: [`$-${base}^2$ means $-(${base}^2)$.`, `$(-${base})^2$ is positive.`],
-            solution: [
-              step(`In $-${base}^2$ the power belongs only to the $${base}$: square it first, then make it negative.`, r`-${base}^2 = -(${base}\times${base}) = -${base * base}`),
-              step(`In $(-${base})^2$ the brackets square the whole negative number, and a negative times a negative is positive.`, r`(-${base})^2 = (-${base})\times(-${base}) = ${base * base}`),
-              step("Add the two parts.", r`-${base * base} + ${base * base} = 0`),
-            ],
+            solution: [...(tex.startsWith("-") ? [unbracketed, bracketed] : [bracketed]), last],
           };
         }
         return {
           prompt: "Evaluate.",
           tex: `${paren(b)}^{${n}}`,
-          solutionVisual: level === 1 && n <= 3 ? { type: "exponentBlocks", base: b, exponent: n } : undefined,
+          solutionVisual: level === 1 && n <= 3 && b <= 5 ? { type: "exponentBlocks", base: b, exponent: n } : undefined,
           answer: numberAnswer(b ** n),
-          hints: [`Multiply ${b} by itself ${n} times.`, b < 0 ? "An even number of negatives makes a positive." : "Go step by step."],
+          hints: [`Write ${b} down ${n} times and multiply.`, b < 0 ? "An even number of negatives makes a positive." : "Go step by step."],
           solution: [step(`The exponent $${n}$ says how many times to use $${b}$ as a factor: write $${b}$ down $${n}$ times and multiply.`), powerSteps(b, n)],
         };
       },
@@ -184,7 +190,17 @@ export const exponents: Unit = {
         warn("$\\sqrt{9} = 3$, not $\\pm 3$. The symbol means the **principal** (non-negative) root. The equation $x^2 = 9$ has two solutions, $\\pm3$."),
       ],
       generate: (rng, level) => {
-        const s = rng.int(2, level === 1 ? 12 : 20);
+        const s = rng.int(level === 1 ? 1 : 2, level === 1 ? 15 : 20);
+        if (level === 1 && rng.chance(0.4))
+          return {
+            prompt: `A square has an area of $${s * s}$ square units. How long is each side?`,
+            answer: numberAnswer(s),
+            hints: ["Area of a square = side × side.", `Which number times itself gives ${s * s}?`],
+            solution: [
+              step("The area of a square is its side length times itself, so the side is the square root of the area.", r`\text{side} = \sqrt{${s * s}}`),
+              step(`$${s}\\times${s} = ${s * s}$, so each side is $${s}$ units long.`, r`\sqrt{${s * s}} = ${s}`),
+            ],
+          };
         if (level >= 2 && rng.chance(0.5)) {
           const n = rng.int(s * s + 1, (s + 1) ** 2 - 1);
           return {
@@ -226,7 +242,7 @@ export const exponents: Unit = {
         warn("$\\sqrt{a+b} \\neq \\sqrt a + \\sqrt b$. Check: $\\sqrt{9+16} = 5$, but $3 + 4 = 7$."),
       ],
       generate: (rng, level) => {
-        const inside = rng.pick([2, 3, 5, 6, 7]);
+        const inside = rng.pick([2, 3, 5, 6, 7, 10, 11]);
         const out = rng.int(2, level === 1 ? 5 : 9);
         const n = out * out * inside;
         const correct = `$${texRoot(out, inside)}$`;
@@ -246,10 +262,9 @@ export const exponents: Unit = {
             ],
           };
         }
-        const [wo, wi] = simplifyRoot(out * inside);
         return {
           prompt: `Simplify $\\sqrt{${n}}$.`,
-          ...multipleChoice(rng, correct, [`$${texRoot(inside, out * out)}$`, `$${texRoot(out * out, inside)}$`, `$${texRoot(wo, wi * out)}$`, `$${texRoot(out + 1, inside)}$`]),
+          ...multipleChoice(rng, correct, [`$${texRoot(inside, out * out)}$`, `$${texRoot(out * out, inside)}$`, `$${texRoot(out, inside * out)}$`, `$${texRoot(out + 1, inside)}$`]),
           hints: [`Look for a perfect square that divides ${n}.`, `$${out * out}$ divides it.`],
           solution: [
             step(`Find the largest perfect square that divides $${n}$. Trying $4, 9, 16, 25, \\dots$ gives $${out * out}$.`, r`${n} = ${out * out}\times${inside}`),
@@ -332,8 +347,10 @@ export const exponents: Unit = {
         tip("Take the root first, then the power. $27^{2/3} = 3^2 = 9$ is far easier than $\\sqrt[3]{729}$."),
       ],
       generate: (rng, level) => {
-        const root = rng.pick(level === 1 ? [2, 3] : [2, 3, 4]);
-        const base = rng.int(2, root === 2 ? 9 : root === 3 ? 5 : 3);
+        // Level 1 picks evenly from every root a learner can spot: square roots to 15², cube roots to 6³ and two fourth roots.
+        const simple: [number, number][] = [...range(2, 15).map((x) => [2, x] as [number, number]), ...range(2, 6).map((x) => [3, x] as [number, number]), [4, 2], [4, 3]];
+        const hardRoot = rng.pick([2, 3, 4]);
+        const [root, base] = level === 1 ? rng.pick(simple) : [hardRoot, rng.int(2, hardRoot === 2 ? 9 : hardRoot === 3 ? 5 : 3)];
         // Numerators that don't cancel with the root, so the exponent is already in lowest terms.
         const m = level === 1 ? 1 : rng.pick([1, 2, 3].filter((k) => k % root !== 0));
         const neg = level === 3 && rng.chance(0.5);

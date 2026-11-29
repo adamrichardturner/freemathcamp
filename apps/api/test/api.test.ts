@@ -1,4 +1,4 @@
-import { formatAnswer, generateProblem, getExercise, type Answer } from "@fmc/curriculum";
+import { formatAnswer, generateProblem, getExercise, questionKey, type Answer } from "@fmc/curriculum";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { handle } from "./helpers";
@@ -113,8 +113,10 @@ describe.skipIf(!enabled)("API", () => {
     const wrong = await post(`/api/practice/${sessionId}/attempts`, { index: 0, answer: "-999999", timeMs: 9000, hintsUsed: 0 });
     expect(wrong.body).toMatchObject({ correct: false, wrongAttempts: 1 });
 
+    const asked = new Set<string>();
     for (let i = 0; i < targetItems; i++) {
       const problem = generateProblem(ref, item.seed, item.level);
+      asked.add(questionKey(problem));
       const res =
         i === 2
           ? await post(`/api/practice/${sessionId}/reveal`, { index: i, timeMs: 60_000, hintsUsed: 2 })
@@ -124,6 +126,8 @@ describe.skipIf(!enabled)("API", () => {
       expect(res.body.done).toBe(i === targetItems - 1);
       item = res.body.next;
     }
+    // No question came up twice in the session.
+    expect(asked.size).toBe(targetItems);
 
     // Replaying a resolved item is rejected.
     const replay = await post(`/api/practice/${sessionId}/attempts`, { index: 0, answer: "1", timeMs: 1, hintsUsed: 0 });

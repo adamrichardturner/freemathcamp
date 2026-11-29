@@ -34,7 +34,7 @@ export const exponentials: Unit = {
           return {
             prompt: `If $f(x) = ${a / 50}\\cdot${b}^x$, find $f(${t})$.`,
             answer: numberAnswer((a / 50) * b ** t),
-            hints: [`Compute ${b}^${t} first.`],
+            hints: [`Work out $${b}^{${t}}$ first.`],
             solution: [
               step(`Substitute $x = ${t}$.`, r`f(${t}) = ${a / 50}\cdot${b}^{${t}}`),
               step(`The power comes before the multiplication: $${b}^{${t}} = ${Array(t).fill(b).join("\\times")} = ${b ** t}$.`, r`f(${t}) = ${a / 50}\cdot${b ** t}`),
@@ -47,7 +47,7 @@ export const exponentials: Unit = {
         return {
           prompt: `A quantity starts at $${a}$ and ${grow ? "grows" : "decays"} by $${p}\\%$ per year. What is it after $${t}$ years? (2 d.p.)`,
           answer: numberAnswer(val, { tolerance: 0.0005 }),
-          hints: [`The factor is ${factor}.`, `Compute ${a} × ${factor}^${t}.`],
+          hints: [`Each year multiplies the amount by $${factor}$.`, `Work out $${a} \\times ${factor}^{${t}}$.`],
           solution: [
             step(
               `${grow ? "Growing" : "Shrinking"} by $${p}\\%$ leaves $${grow ? 100 + p : 100 - p}\\%$ of the amount each year, so each year multiplies it by $${factor}$.`,
@@ -76,8 +76,10 @@ export const exponentials: Unit = {
         warn("You can't take the log of zero or a negative number."),
       ],
       generate: (rng, level) => {
-        const b = rng.pick(level === 1 ? [2, 10] : [2, 3, 4, 5, 10]);
-        const y = rng.int(level === 3 ? -3 : 0, b === 10 ? 4 : 5);
+        const b = rng.pick(level === 1 ? [2, 3, 5, 10] : [2, 3, 4, 5, 6, 7, 10]);
+        // Keep the number being logged small enough to recognise as a power.
+        const top = b === 2 ? 6 : b === 3 ? (level === 1 ? 4 : 5) : b === 10 ? 4 : b <= 5 ? (level === 1 ? 3 : 4) : 3;
+        const y = rng.int(level === 3 ? -3 : 0, top);
         const x = b ** y;
         const xTex = y < 0 ? `\\frac{1}{${b ** -y}}` : `${x}`;
         return {
@@ -201,10 +203,10 @@ export const exponentials: Unit = {
               ],
             };
           return {
-            prompt: "Solve for $x$. Give an exact answer such as ln(5), or a decimal to 2 places.",
+            prompt: "Solve for $x$. Give an exact answer such as $\\ln 12$, or a decimal to 2 places.",
             tex: r`e^x = ${k}`,
             answer: decimalAnswer(Math.log(k)),
-            inputHint: "e.g. ln(5)",
+            inputHint: "e.g. ln(12)",
             hints: ["Take ln of both sides."],
             solution: [
               step("Take $\\ln$ of both sides. Since $\\ln(e^x) = x$, that frees the $x$.", r`\ln\left(e^{x}\right) = \ln ${k}`),
@@ -219,7 +221,7 @@ export const exponentials: Unit = {
               prompt: "Solve for $x$. Give an exact answer or a decimal to 2 places.",
               tex: r`e^{${k}x} = ${c}`,
               answer: decimalAnswer(Math.log(c) / k),
-              inputHint: "e.g. ln(7)/3",
+              inputHint: "e.g. ln(4)/7",
               hints: ["Take ln of both sides.", `Then divide by ${k}.`],
               solution: [
                 step("Take $\\ln$ of both sides. $\\ln$ undoes $e$ to a power, leaving the exponent.", r`${k}x = \ln ${c}`),
@@ -232,7 +234,7 @@ export const exponentials: Unit = {
           return {
             prompt: `$${P}$ dollars grows continuously at $${rate}\\%$ a year. How much is there after $${t}$ years? Give your answer to 2 decimal places.`,
             answer: decimalAnswer(A),
-            hints: ["Use A = Pe^(rt), with r as a decimal.", `r = ${rate / 100}`],
+            hints: ["Use $A = Pe^{rt}$, with $r$ as a decimal.", `$r = ${rate / 100}$`],
             solution: [
               step(`Continuous growth uses $A = Pe^{rt}$, with $P = ${P}$, the rate as a decimal $r = ${rate / 100}$, and $t = ${t}$.`, r`A = ${P}e^{${rate / 100}\times${t}}`),
               step("Work out the exponent first.", r`${rate / 100}\times${t} = ${num((rate * t) / 100)}`),
@@ -246,7 +248,7 @@ export const exponentials: Unit = {
           return {
             prompt: `An investment grows continuously at $${rate}\\%$ a year. How many years does it take to double? Give your answer to 2 decimal places.`,
             answer: decimalAnswer(Math.log(2) / (rate / 100)),
-            hints: ["Doubling means Pe^(rt) = 2P, so e^(rt) = 2.", "Take ln of both sides."],
+            hints: ["Doubling means $Pe^{rt} = 2P$, so $e^{rt} = 2$.", "Take $\\ln$ of both sides."],
             solution: [
               step(`Doubling means the amount reaches $2P$. Set up $Pe^{rt} = 2P$ with $r = ${rate / 100}$, and divide both sides by $P$.`, r`e^{${rate / 100}t} = 2`),
               step("Take $\\ln$ of both sides to bring down the exponent.", r`${rate / 100}t = \ln 2`),
@@ -255,12 +257,12 @@ export const exponentials: Unit = {
           };
         }
         if (kind === 1) {
-          const a = rng.int(1, 4);
+          const a = rng.int(1, 8);
           return {
-            prompt: "Solve for $x$. Give an exact answer such as e^2, or a decimal to 2 places.",
+            prompt: "Solve for $x$. Give an exact answer such as $e^{10}$, or a decimal to 2 places.",
             tex: r`\ln x = ${a}`,
             answer: decimalAnswer(Math.exp(a)),
-            inputHint: "e.g. e^2",
+            inputHint: "e.g. e^10",
             hints: ["Raise e to the power of both sides."],
             solution: [
               step(`$\\ln x = ${a}$ means $e$ to the power $${a}$ gives $x$. Raise $e$ to the power of both sides.`, r`e^{\ln x} = e^{${a}}`),
@@ -273,8 +275,8 @@ export const exponentials: Unit = {
           prompt: "Solve for $x$. Give an exact answer or a decimal to 2 places.",
           tex: r`${m}e^{x} - ${b} = ${c}`,
           answer: decimalAnswer(Math.log((c + b) / m)),
-          inputHint: "e.g. ln(4)",
-          hints: ["Isolate e^x first.", "Then take ln of both sides."],
+          inputHint: "e.g. ln(9)",
+          hints: ["Get $e^x$ on its own first.", "Then take $\\ln$ of both sides."],
           solution: [
             step(`Get $e^x$ on its own. Add $${b}$ to both sides.`, r`${m}e^{x} = ${c} + ${b} = ${c + b}`),
             step(`Divide both sides by $${m}$.`, r`e^{x} = \frac{${c + b}}{${m}} = ${(c + b) / m}`),

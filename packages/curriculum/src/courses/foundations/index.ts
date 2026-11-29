@@ -1,3 +1,4 @@
+import { withSafeHints } from "../../core/hints";
 import type { Course } from "../../core/types";
 import { algebra } from "./units/algebra";
 import { arithmetic } from "./units/arithmetic";
@@ -15,11 +16,11 @@ import { ratios } from "./units/ratios";
 import { sequences } from "./units/sequences";
 import { trigonometry } from "./units/trigonometry";
 
-export const foundations: Course = {
+export const foundations: Course = withSafeHints({
   id: "foundations",
   title: "Foundations",
   tagline: "Everything you need before calculus.",
   description:
     "From place value to your first limits: a complete, connected path through arithmetic, algebra, functions, geometry and trigonometry, ending with the ideas calculus is built on. Every lesson links to the ideas it builds on.",
   units: [arithmetic, integers, fractions, decimals, ratios, exponents, algebra, linearUnit, functionsUnit, polynomials, exponentials, geometry, trigonometry, sequences, calculusReady],
-};
+});

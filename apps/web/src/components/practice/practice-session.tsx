@@ -398,6 +398,23 @@ function ProblemCard({
   );
 }
 
+/**
+ * A revealed numeric answer arrives as plain text, the way a learner would
+ * type it ("3 1/3", "20%", "134 °", "5sqrt(3)", "pi/3"). Typeset it: roots and
+ * pi as symbols, mixed numbers and fractions stacked, and % and ° escaped so
+ * TeX doesn't read them as a comment or drop them.
+ */
+const answerTex = (answer: string) =>
+  answer
+    .replace(/%/g, "\\%")
+    .replace(/\s*°/g, "^\\circ")
+    .replace(/sqrt\((\d+)\)/g, "\\sqrt{$1}")
+    .replace(/^(-?\d*)pi\/(\d+)$/, "\\frac{$1\\pi}{$2}")
+    .replace(/^(-?\d*\\sqrt\{\d+\})\/(\d+)$/, "\\frac{$1}{$2}")
+    .replace(/pi/g, "\\pi ")
+    .replace(/(\d+) (\d+)\/(\d+)/g, "$1\\tfrac{$2}{$3}")
+    .replace(/(\d+)\/(\d+)/g, "\\frac{$1}{$2}");
+
 function ResolvedPanel({ problem, state }: { problem: Problem; state: Extract<ItemState, { phase: "resolved" }> }) {
   const delta = state.resolution.mastery.after - state.resolution.mastery.before;
   return (
@@ -417,7 +434,8 @@ function ResolvedPanel({ problem, state }: { problem: Problem; state: Extract<It
           </div>
           {state.revealedAnswer && (
             <div className="text-sm">
-              Answer: <Md md={state.revealedAnswer.includes("$") ? state.revealedAnswer : `$${state.revealedAnswer}$`} inline className="font-semibold" />
+              Answer:{" "}
+              <Md md={problem.answer.kind === "choice" ? state.revealedAnswer : `$${answerTex(state.revealedAnswer)}$`} inline className="font-semibold" />
             </div>
           )}
         </div>

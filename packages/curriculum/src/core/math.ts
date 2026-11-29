@@ -138,3 +138,11 @@ export const texRoot = (outside: number, inside: number) => {
 };
 
 export const DEG = Math.PI / 180;
+
+/**
+ * Right triangles with whole-number sides, as [leg, leg, hypotenuse], each in
+ * both orientations so the same triple makes two different pictures.
+ */
+export const pythagoreanTriples: [number, number, number][] = (
+  [[3, 4, 5], [6, 8, 10], [9, 12, 15], [12, 16, 20], [15, 20, 25], [5, 12, 13], [10, 24, 26], [8, 15, 17], [7, 24, 25], [20, 21, 29], [12, 35, 37]] as [number, number, number][]
+).flatMap(([a, b, c]) => [[a, b, c], [b, a, c]] as [number, number, number][]);

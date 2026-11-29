@@ -161,7 +161,10 @@ export const integers: Unit = {
         warn("$-|5| = -5$. The minus sign outside the bars still applies."),
       ],
       generate: (rng, level) => {
-        const a = rng.int(-15, 15), b = rng.int(-15, 15);
+        // Level 1 leans negative (the case worth practising); the distance question needs two different points.
+        const a = level === 1 ? (rng.chance(0.7) ? -rng.int(1, 40) : rng.int(0, 40)) : rng.int(-15, 15);
+        let b = rng.int(-15, 15);
+        while (b === a) b = rng.int(-15, 15);
         if (level === 1)
           return {
             prompt: "Evaluate.",

@@ -38,9 +38,12 @@ export const algebra: Unit = {
         warn("\"5 less than $x$\" is $x - 5$, not $5 - x$. Order matters for subtraction."),
       ],
       generate: (rng, level) => {
-        const a = rng.int(2, 9), b = rng.int(2, 12);
+        const a = rng.int(2, 9);
+        let b = rng.int(2, 12);
+        // With equal numbers "5 more than 5 times x" would make 5x + 5 and 5 + 5x both right.
+        while (b === a) b = rng.int(2, 12);
         const options: [string, string, string[], string][] = [
-          [`${b} more than ${a} times a number $x$`, `$${a}x + ${b}$`, [`$${b}x + ${a}$`, `$${a}(x + ${b})$`, `$${a} + ${b}x$`], `"${a} times a number $x$" is $${a}x$. "${b} more than" that adds $${b}$ on.`],
+          [`${b} more than ${a} times a number $x$`, `$${a}x + ${b}$`, [`$${b}x + ${a}$`, `$${a}(x + ${b})$`, `$${a + b}x$`], `"${a} times a number $x$" is $${a}x$. "${b} more than" that adds $${b}$ on.`],
           [`${b} less than ${a} times a number $x$`, `$${a}x - ${b}$`, [`$${b} - ${a}x$`, `$${a}(x - ${b})$`, `$${b}x - ${a}$`], `"${a} times a number $x$" is $${a}x$. "${b} less than" it means start with $${a}x$ and take $${b}$ away, so $${a}x$ comes first.`],
           [`${a} times the sum of a number $x$ and ${b}`, `$${a}(x + ${b})$`, [`$${a}x + ${b}$`, `$${a} + x + ${b}$`, `$x + ${a * b}$`], `"The sum of $x$ and ${b}" is $x + ${b}$. All of it is multiplied by ${a}, so it goes in brackets.`],
           [`the square of a number $x$, decreased by ${b}`, `$x^2 - ${b}$`, [`$(x - ${b})^2$`, `$2x - ${b}$`, `$${b} - x^2$`], `"The square of $x$" is $x^2$ ($x$ times itself, not $2x$). "Decreased by ${b}" then takes $${b}$ away.`],
@@ -554,35 +557,148 @@ export const algebra: Unit = {
         example("Make $t$ the subject of $v = u + at$.", [["Subtract $u$.", r`v - u = at`], ["Divide by $a$.", r`t = \frac{v - u}{a}`]]),
         example("Make $r$ the subject of $A = \\pi r^2$.", [["Divide by $\\pi$.", r`\frac{A}{\pi} = r^2`], ["Square root.", r`r = \sqrt{\frac{A}{\pi}}`]]),
       ],
-      generate: (rng) => {
-        const options: [string, string, string, string[], [string, string][]][] = [
-          ["v = u + at", "t", r`t = \frac{v - u}{a}`, [r`t = \frac{v + u}{a}`, r`t = v - \frac{u}{a}`, r`t = a(v - u)`], [
+      generate: (rng, level) => {
+        /** A rearrangement: the formula, its new subject, the right answer, three tempting wrong ones and the working. */
+        type Item = { formula: string; subject: string; correct: string; wrong: string[]; work: [string, string][]; positive?: boolean };
+        const item = (formula: string, subject: string, correct: string, wrong: string[], work: [string, string][], positive = false): Item => ({ formula, subject, correct, wrong, work, positive });
+        const flip = "Write it with the subject on the left.";
+
+        // Real formulas, one step from the answer.
+        const oneStep: Item[] = [
+          item("d = st", "t", r`t = \frac{d}{s}`, ["t = ds", r`t = \frac{s}{d}`, "t = d - s"], [["$t$ is multiplied by $s$, so divide both sides by $s$.", r`\frac{d}{s} = t`], [flip, r`t = \frac{d}{s}`]]),
+          item("d = st", "s", r`s = \frac{d}{t}`, ["s = dt", r`s = \frac{t}{d}`, "s = d - t"], [["$s$ is multiplied by $t$, so divide both sides by $t$.", r`\frac{d}{t} = s`], [flip, r`s = \frac{d}{t}`]]),
+          item("V = IR", "I", r`I = \frac{V}{R}`, ["I = VR", r`I = \frac{R}{V}`, "I = V - R"], [["$I$ is multiplied by $R$, so divide both sides by $R$.", r`\frac{V}{R} = I`], [flip, r`I = \frac{V}{R}`]]),
+          item("V = IR", "R", r`R = \frac{V}{I}`, ["R = VI", r`R = \frac{I}{V}`, "R = V - I"], [["$R$ is multiplied by $I$, so divide both sides by $I$.", r`\frac{V}{I} = R`], [flip, r`R = \frac{V}{I}`]]),
+          item("V = lwh", "h", r`h = \frac{V}{lw}`, ["h = Vlw", r`h = \frac{lw}{V}`, "h = V - lw"], [["$h$ is multiplied by $l$ and by $w$, so divide both sides by $lw$.", r`\frac{V}{lw} = h`], [flip, r`h = \frac{V}{lw}`]]),
+          item("I = Prt", "r", r`r = \frac{I}{Pt}`, ["r = IPt", r`r = \frac{Pt}{I}`, "r = I - Pt"], [["$r$ is multiplied by $P$ and by $t$, so divide both sides by $Pt$.", r`\frac{I}{Pt} = r`], [flip, r`r = \frac{I}{Pt}`]]),
+          item("I = Prt", "t", r`t = \frac{I}{Pr}`, ["t = IPr", r`t = \frac{Pr}{I}`, "t = I - Pr"], [["$t$ is multiplied by $P$ and by $r$, so divide both sides by $Pr$.", r`\frac{I}{Pr} = t`], [flip, r`t = \frac{I}{Pr}`]]),
+          item(r`C = 2\pi r`, "r", r`r = \frac{C}{2\pi}`, [r`r = 2\pi C`, r`r = \frac{2\pi}{C}`, r`r = \frac{C}{2} - \pi`], [["$r$ is multiplied by $2\\pi$, so divide both sides by $2\\pi$.", r`\frac{C}{2\pi} = r`], [flip, r`r = \frac{C}{2\pi}`]]),
+          item("E = mc^2", "m", r`m = \frac{E}{c^2}`, ["m = Ec^2", r`m = \frac{c^2}{E}`, r`m = \sqrt{\frac{E}{c}}`], [["$m$ is multiplied by $c^2$, so divide both sides by $c^2$.", r`\frac{E}{c^2} = m`], [flip, r`m = \frac{E}{c^2}`]]),
+          item("v = u + at", "u", "u = v - at", ["u = v + at", r`u = \frac{v}{at}`, "u = at - v"], [["$at$ is added to $u$, so subtract $at$ from both sides.", "v - at = u"], [flip, "u = v - at"]]),
+          item("y = mx + c", "c", "c = y - mx", ["c = y + mx", r`c = \frac{y}{mx}`, "c = mx - y"], [["$mx$ is added to $c$, so subtract $mx$ from both sides.", "y - mx = c"], [flip, "c = y - mx"]]),
+          item("P = a + b + c", "c", "c = P - a - b", ["c = P + a + b", "c = P - a + b", "c = a + b - P"], [["$a$ and $b$ are added to $c$, so subtract both from both sides.", "P - a - b = c"], [flip, "c = P - a - b"]]),
+        ];
+        // Real formulas that take two steps.
+        const twoStep: Item[] = [
+          item("v = u + at", "t", r`t = \frac{v - u}{a}`, [r`t = \frac{v + u}{a}`, r`t = v - \frac{u}{a}`, r`t = a(v - u)`], [
             ["$t$ is multiplied by $a$, then $u$ is added. Undo the adding first: subtract $u$ from both sides.", "v - u = at"],
             ["Then undo the multiplying: divide both sides by $a$.", r`t = \frac{v - u}{a}`],
-          ]],
-          ["P = 2l + 2w", "w", r`w = \frac{P - 2l}{2}`, [r`w = P - l`, r`w = \frac{P}{2} - 2l`, r`w = 2(P - l)`], [
+          ]),
+          item("v = u + at", "a", r`a = \frac{v - u}{t}`, [r`a = \frac{v + u}{t}`, r`a = v - \frac{u}{t}`, r`a = t(v - u)`], [
+            ["$a$ is multiplied by $t$, then $u$ is added. Subtract $u$ from both sides.", "v - u = at"],
+            ["Divide both sides by $t$.", r`a = \frac{v - u}{t}`],
+          ]),
+          item("P = 2l + 2w", "w", r`w = \frac{P - 2l}{2}`, [r`w = P - l`, r`w = \frac{P}{2} - 2l`, r`w = 2(P - l)`], [
             ["$w$ is multiplied by $2$, then $2l$ is added. Subtract $2l$ from both sides.", "P - 2l = 2w"],
             ["Divide both sides by $2$.", r`w = \frac{P - 2l}{2}`],
-          ]],
-          ["y = mx + c", "x", r`x = \frac{y - c}{m}`, [r`x = \frac{y}{m} - c`, r`x = m(y - c)`, r`x = \frac{y + c}{m}`], [
+          ]),
+          item("P = 2l + 2w", "l", r`l = \frac{P - 2w}{2}`, [r`l = P - w`, r`l = \frac{P}{2} - 2w`, r`l = 2(P - w)`], [
+            ["$l$ is multiplied by $2$, then $2w$ is added. Subtract $2w$ from both sides.", "P - 2w = 2l"],
+            ["Divide both sides by $2$.", r`l = \frac{P - 2w}{2}`],
+          ]),
+          item("y = mx + c", "x", r`x = \frac{y - c}{m}`, [r`x = \frac{y}{m} - c`, r`x = m(y - c)`, r`x = \frac{y + c}{m}`], [
             ["$x$ is multiplied by $m$, then $c$ is added. Subtract $c$ from both sides.", "y - c = mx"],
             ["Divide both sides by $m$.", r`x = \frac{y - c}{m}`],
-          ]],
-          ["A = \\tfrac{1}{2}bh", "h", r`h = \frac{2A}{b}`, [r`h = \frac{A}{2b}`, r`h = 2Ab`, r`h = \frac{b}{2A}`], [
+          ]),
+          item("y = mx + c", "m", r`m = \frac{y - c}{x}`, [r`m = \frac{y}{x} - c`, r`m = x(y - c)`, r`m = \frac{y + c}{x}`], [
+            ["$m$ is multiplied by $x$, then $c$ is added. Subtract $c$ from both sides.", "y - c = mx"],
+            ["Divide both sides by $x$.", r`m = \frac{y - c}{x}`],
+          ]),
+          item(r`A = \tfrac{1}{2}bh`, "h", r`h = \frac{2A}{b}`, [r`h = \frac{A}{2b}`, r`h = 2Ab`, r`h = \frac{b}{2A}`], [
             ["Clear the half: multiply both sides by $2$.", "2A = bh"],
             ["$h$ is multiplied by $b$, so divide both sides by $b$.", r`h = \frac{2A}{b}`],
-          ]],
-          ["F = \\tfrac{9}{5}C + 32", "C", r`C = \frac{5}{9}(F - 32)`, [r`C = \frac{9}{5}(F - 32)`, r`C = \frac{5}{9}F - 32`, r`C = \frac{5F}{9} + 32`], [
+          ]),
+          item(r`A = \tfrac{1}{2}bh`, "b", r`b = \frac{2A}{h}`, [r`b = \frac{A}{2h}`, r`b = 2Ah`, r`b = \frac{h}{2A}`], [
+            ["Clear the half: multiply both sides by $2$.", "2A = bh"],
+            ["$b$ is multiplied by $h$, so divide both sides by $h$.", r`b = \frac{2A}{h}`],
+          ]),
+          item(r`F = \tfrac{9}{5}C + 32`, "C", r`C = \frac{5}{9}(F - 32)`, [r`C = \frac{9}{5}(F - 32)`, r`C = \frac{5}{9}F - 32`, r`C = \frac{5F}{9} + 32`], [
             ["$C$ is multiplied by $\\tfrac{9}{5}$, then $32$ is added. Subtract $32$ from both sides.", r`F - 32 = \tfrac{9}{5}C`],
             ["Undo multiplying by $\\tfrac{9}{5}$ by multiplying both sides by its reciprocal, $\\tfrac{5}{9}$. The whole of $F - 32$ gets multiplied, so keep it in brackets.", r`C = \frac{5}{9}(F - 32)`],
-          ]],
+          ]),
+          item("ax + by = c", "y", r`y = \frac{c - ax}{b}`, [r`y = \frac{c + ax}{b}`, r`y = \frac{c}{b} - ax`, r`y = b(c - ax)`], [
+            ["Get the $y$ term on its own: subtract $ax$ from both sides.", "by = c - ax"],
+            ["$y$ is multiplied by $b$, so divide both sides by $b$.", r`y = \frac{c - ax}{b}`],
+          ]),
+          item("ax + by = c", "x", r`x = \frac{c - by}{a}`, [r`x = \frac{c + by}{a}`, r`x = \frac{c}{a} - by`, r`x = a(c - by)`], [
+            ["Get the $x$ term on its own: subtract $by$ from both sides.", "ax = c - by"],
+            ["$x$ is multiplied by $a$, so divide both sides by $a$.", r`x = \frac{c - by}{a}`],
+          ]),
         ];
-        const [formula, v, correct, wrong, work] = rng.pick(options);
+        // Real formulas with a square to undo, or a bracket to clear first.
+        const harder: Item[] = [
+          item(r`A = \pi r^2`, "r", r`r = \sqrt{\frac{A}{\pi}}`, [r`r = \frac{A}{2\pi}`, r`r = \frac{\sqrt{A}}{\pi}`, r`r = \left(\frac{A}{\pi}\right)^2`], [
+            ["$r$ is squared, then multiplied by $\\pi$. Undo the multiplying first: divide both sides by $\\pi$.", r`\frac{A}{\pi} = r^2`],
+            ["Undo the squaring with a square root. The whole of $\\frac{A}{\\pi}$ goes under it.", r`r = \sqrt{\frac{A}{\pi}}`],
+          ], true),
+          item("E = mc^2", "c", r`c = \sqrt{\frac{E}{m}}`, [r`c = \frac{E}{2m}`, r`c = \frac{\sqrt{E}}{m}`, r`c = \left(\frac{E}{m}\right)^2`], [
+            ["$c$ is squared, then multiplied by $m$. Divide both sides by $m$.", r`\frac{E}{m} = c^2`],
+            ["Undo the squaring with a square root.", r`c = \sqrt{\frac{E}{m}}`],
+          ], true),
+          item(r`K = \tfrac{1}{2}mv^2`, "v", r`v = \sqrt{\frac{2K}{m}}`, [r`v = \sqrt{\frac{K}{2m}}`, r`v = \frac{2K}{m}`, r`v = \sqrt{2Km}`], [
+            ["Clear the half and the $m$: multiply both sides by $2$, then divide by $m$.", r`\frac{2K}{m} = v^2`],
+            ["Undo the squaring with a square root.", r`v = \sqrt{\frac{2K}{m}}`],
+          ], true),
+          item(r`V = \pi r^2 h`, "r", r`r = \sqrt{\frac{V}{\pi h}}`, [r`r = \frac{V}{2\pi h}`, r`r = \sqrt{\frac{V}{\pi}} - h`, r`r = \sqrt{V\pi h}`], [
+            ["$r^2$ is multiplied by $\\pi$ and by $h$. Divide both sides by $\\pi h$.", r`\frac{V}{\pi h} = r^2`],
+            ["Undo the squaring with a square root.", r`r = \sqrt{\frac{V}{\pi h}}`],
+          ], true),
+          item("a^2 + b^2 = c^2", "a", r`a = \sqrt{c^2 - b^2}`, ["a = c - b", r`a = \sqrt{c^2 + b^2}`, "a = c^2 - b^2"], [
+            ["Get $a^2$ on its own: subtract $b^2$ from both sides.", "a^2 = c^2 - b^2"],
+            ["Undo the squaring with a square root. The root covers the whole right side, so it can't be split into $c - b$.", r`a = \sqrt{c^2 - b^2}`],
+          ], true),
+          item(r`A = \tfrac{1}{2}(a + b)h`, "a", r`a = \frac{2A}{h} - b`, [r`a = \frac{2A - b}{h}`, r`a = \frac{A}{2h} - b`, r`a = \frac{2A}{h} + b`], [
+            ["Clear the half and the $h$: multiply both sides by $2$, then divide by $h$.", r`\frac{2A}{h} = a + b`],
+            ["$b$ is added to $a$, so subtract $b$ from both sides.", r`a = \frac{2A}{h} - b`],
+          ]),
+          item(r`S = \tfrac{n}{2}(a + l)`, "l", r`l = \frac{2S}{n} - a`, [r`l = \frac{2S - a}{n}`, r`l = \frac{nS}{2} - a`, r`l = \frac{2S}{n} + a`], [
+            ["Undo multiplying by $\\tfrac{n}{2}$: multiply both sides by $2$, then divide by $n$.", r`\frac{2S}{n} = a + l`],
+            ["$a$ is added to $l$, so subtract $a$ from both sides.", r`l = \frac{2S}{n} - a`],
+          ]),
+          item(r`V = \tfrac{1}{3}\pi r^2 h`, "h", r`h = \frac{3V}{\pi r^2}`, [r`h = \frac{V}{3\pi r^2}`, r`h = 3V\pi r^2`, r`h = \frac{\pi r^2}{3V}`], [
+            ["Clear the third: multiply both sides by $3$.", r`3V = \pi r^2 h`],
+            ["$h$ is multiplied by $\\pi r^2$, so divide both sides by $\\pi r^2$.", r`h = \frac{3V}{\pi r^2}`],
+          ]),
+        ];
+
+        // Made-up formulas with numbers in, so there is always a fresh one to rearrange.
+        const [out, x] = rng.pick([["y", "x"], ["P", "t"], ["C", "n"], ["T", "m"], ["s", "t"], ["F", "d"], ["A", "w"], ["R", "q"]] as [string, string][]);
+        const k = rng.int(2, 9), c = rng.int(1, 12), minus = rng.chance(0.5);
+        const op = minus ? "-" : "+", inv = minus ? "+" : "-";
+        const undoC = `${minus ? "Add" : "Subtract"} $${c}$ ${minus ? "to" : "from"} both sides`;
+        const scaled = item(`${out} = ${k}${x} ${op} ${c}`, x, r`${x} = \frac{${out} ${inv} ${c}}{${k}}`, [r`${x} = \frac{${out} ${op} ${c}}{${k}}`, r`${x} = \frac{${out}}{${k}} ${inv} ${c}`, `${x} = ${k}(${out} ${inv} ${c})`], [
+          [`$${x}$ is multiplied by $${k}$, then $${c}$ is ${minus ? "subtracted" : "added"}. Undo the last step first. ${undoC}.`, `${out} ${inv} ${c} = ${k}${x}`],
+          [`Then divide both sides by $${k}$. The whole of $${out} ${inv} ${c}$ is divided.`, r`${x} = \frac{${out} ${inv} ${c}}{${k}}`],
+        ]);
+        const divided = item(r`${out} = \frac{${x}}{${k}} ${op} ${c}`, x, `${x} = ${k}(${out} ${inv} ${c})`, [`${x} = ${k}${out} ${inv} ${c}`, r`${x} = \frac{${out} ${inv} ${c}}{${k}}`, `${x} = ${k}(${out} ${op} ${c})`], [
+          [`$${x}$ is divided by $${k}$, then $${c}$ is ${minus ? "subtracted" : "added"}. Undo the last step first. ${undoC}.`, r`${out} ${inv} ${c} = \frac{${x}}{${k}}`],
+          [`Then multiply both sides by $${k}$. The whole of $${out} ${inv} ${c}$ is multiplied, so it needs brackets.`, `${x} = ${k}(${out} ${inv} ${c})`],
+        ]);
+        const bracketed = item(`${out} = ${k}(${x} ${op} ${c})`, x, r`${x} = \frac{${out}}{${k}} ${inv} ${c}`, [r`${x} = \frac{${out} ${inv} ${c}}{${k}}`, r`${x} = \frac{${out}}{${k}} ${op} ${c}`, `${x} = ${k}${out} ${inv} ${c}`], [
+          [`The bracket is multiplied by $${k}$ last, so undo that first: divide both sides by $${k}$.`, r`\frac{${out}}{${k}} = ${x} ${op} ${c}`],
+          [`${undoC}.`, r`${x} = \frac{${out}}{${k}} ${inv} ${c}`],
+        ]);
+        const overK = item(r`${out} = \frac{${x} ${op} ${c}}{${k}}`, x, `${x} = ${k}${out} ${inv} ${c}`, [`${x} = ${k}(${out} ${inv} ${c})`, r`${x} = \frac{${out}}{${k}} ${inv} ${c}`, `${x} = ${k}${out} ${op} ${c}`], [
+          [`The whole top is divided by $${k}$ last, so undo that first: multiply both sides by $${k}$.`, `${k}${out} = ${x} ${op} ${c}`],
+          [`${undoC}.`, `${x} = ${k}${out} ${inv} ${c}`],
+        ]);
+        const squared = item(`${out} = ${k}${x}^2 ${op} ${c}`, x, r`${x} = \sqrt{\frac{${out} ${inv} ${c}}{${k}}}`, [r`${x} = \frac{${out} ${inv} ${c}}{${2 * k}}`, r`${x} = \frac{\sqrt{${out} ${inv} ${c}}}{${k}}`, r`${x} = \sqrt{\frac{${out}}{${k}}} ${inv} ${c}`], [
+          [`${undoC}, then divide both sides by $${k}$ to get $${x}^2$ on its own.`, r`\frac{${out} ${inv} ${c}}{${k}} = ${x}^2`],
+          ["Undo the squaring with a square root. The root covers the whole fraction.", r`${x} = \sqrt{\frac{${out} ${inv} ${c}}{${k}}}`],
+        ], true);
+        const rooted = item(r`${out} = \sqrt{${x} ${op} ${c}}`, x, `${x} = ${out}^2 ${inv} ${c}`, [`${x} = (${out} ${inv} ${c})^2`, `${x} = ${out}^2 ${op} ${c}`, r`${x} = \sqrt{${out}} ${inv} ${c}`], [
+          ["The square root is the last thing done, so undo it first: square both sides.", `${out}^2 = ${x} ${op} ${c}`],
+          [`${undoC}.`, `${x} = ${out}^2 ${inv} ${c}`],
+        ]);
+
+        const real = rng.chance(0.5);
+        const { formula, subject, correct, wrong, work, positive } =
+          level === 1 ? (real ? rng.pick(oneStep) : scaled) : level === 2 ? (real ? rng.pick(twoStep) : rng.pick([scaled, divided, bracketed, overK])) : real ? rng.pick(harder) : rng.pick([bracketed, overK, squared, rooted]);
         return {
-          prompt: `Make $${v}$ the subject of $${formula}$.`,
+          prompt: `Make $${subject}$ the subject of $${formula}$.${positive ? ` (Take $${subject}$ to be positive.)` : ""}`,
           ...multipleChoice(rng, `$${correct}$`, wrong.map((w) => `$${w}$`)),
-          hints: [`Undo whatever is happening to ${v}, in reverse order.`],
-          solution: [step(`Treat the other letters like numbers and undo what happens to $${v}$, in reverse order.`), ...work.map(([md, tex]) => step(md, tex))],
+          hints: [`Undo whatever is happening to $${subject}$, in reverse order.`, "Whatever you do to one side, do to the whole of the other side."],
+          solution: [step(`Treat the other letters like numbers and undo what happens to $${subject}$, in reverse order.`), ...work.map(([md, tex]) => step(md, tex))],
         };
       },
     },
