@@ -202,6 +202,48 @@ export interface LearnerTime extends TimeSeries {
   recentVisits: { id: string; startedAt: string; lastSeenAt: string; minutes: number }[];
 }
 
+export type StatusCounts = Record<ExerciseStatus, number>;
+
+/** One span of seven days on the progress page. */
+export interface WeekStats {
+  problems: number;
+  accuracy: number;
+  minutes: number;
+  activeDays: number;
+}
+
+export type InsightKind = "comeback" | "accuracy" | "streak" | "reviews" | "almost" | "unit" | "volume" | "weekday";
+
+/** Something the API noticed in the learner's history, written out in plain words. */
+export interface Insight {
+  kind: InsightKind;
+  tone: "positive" | "attention" | "neutral";
+  title: string;
+  text: string;
+  exerciseId?: string;
+}
+
+export type StruggleCause = "errors" | "reveals" | "hints" | "slow";
+
+/** A lesson the learner finds hard, with the reasons and the earlier lessons worth revisiting. */
+export interface StruggleArea {
+  exerciseId: string;
+  title: string;
+  unitTitle: string;
+  status: ExerciseStatus;
+  mastery: number;
+  struggle: number;
+  itemsSeen: number;
+  accuracy: number;
+  wrongAttempts: number;
+  hintsUsed: number;
+  reveals: number;
+  avgSeconds: number;
+  expectedSeconds: number;
+  causes: { kind: StruggleCause; label: string }[];
+  brushUp: { exerciseId: string; title: string }[];
+}
+
 export interface Analytics {
   totals: {
     problems: number;
@@ -217,7 +259,20 @@ export interface Analytics {
     streak: Streak;
   };
   daily: { day: string; problems: number; accuracy: number; minutes: number; struggle: number }[];
-  units: { unitId: string; title: string; mastery: number; struggle: number; started: number; total: number }[];
+  summary: {
+    /** Mean mastery over every lesson in the course. */
+    completion: number;
+    statuses: StatusCounts;
+    currentUnit: { unitId: string; title: string; total: number; started: number; mastered: number } | null;
+    pace: { lessonsPerWeek: number; weeksLeft: number | null };
+  };
+  /** The last seven days beside the seven before them. */
+  week: { current: WeekStats; previous: WeekStats };
+  insights: Insight[];
+  struggles: StruggleArea[];
+  reviews: { due: number; week: { day: string; count: number }[]; nextAt: string | null };
+  records: { bestDay: { day: string; problems: number } | null; activeDays: number };
+  units: { unitId: string; title: string; icon: string; mastery: number; struggle: number; started: number; mastered: number; total: number; statuses: StatusCounts }[];
   levels: { level: number; problems: number; accuracy: number }[];
   strongest: (ProgressView & { title: string })[];
   weakest: (ProgressView & { title: string })[];

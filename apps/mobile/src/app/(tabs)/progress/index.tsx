@@ -1,19 +1,32 @@
 import { Chart, Host } from "@expo/ui/swift-ui";
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useOpenLesson } from "@/components/lesson-link";
 import { Reveal } from "@/components/reveal";
 import { Segmented } from "@/components/segmented";
-import { statusMeta } from "@/components/status";
-import { Card, CardHeader, Empty, Grid, Icon, MasteryRing, ProgressBar, Row, Screen, Separator, Skeleton, Text, type SymbolName } from "@/components/ui";
-import type { Analytics } from "@/lib/api";
+import { statusMeta, unitSymbol } from "@/components/status";
+import { Button, Card, CardHeader, Empty, Grid, Icon, IconChip, MasteryRing, Pill, Row, Screen, SectionTitle, Separator, Skeleton, Text, type SymbolName } from "@/components/ui";
+import type { Analytics, ExerciseStatus, Insight, StatusCounts, StruggleCause } from "@/lib/api";
+import { course } from "@/lib/course";
 import { duration, minutes, pct, relative } from "@/lib/format";
 import { keys, useAnalytics, useRefreshOnFocus } from "@/lib/queries";
 import { useLayout } from "@/lib/layout";
-import { alpha, useTheme, type Tone } from "@/lib/theme";
+import { alpha, useTheme, type Colors, type Tone } from "@/lib/theme";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
 
-/** The web's progress page: totals, activity, time, mastery by unit, difficulty, strengths and weak spots. */
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const utcDay = (day: string, options: Intl.DateTimeFormatOptions) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en", { timeZone: "UTC", ...options });
+
+/** Statuses in the order the course bar stacks them, with each one's fill. */
+const STATUS_ORDER: { status: ExerciseStatus; color: (c: Colors) => string }[] = [
+  { status: "mastered", color: (c) => c.success },
+  { status: "review", color: (c) => c.warning },
+  { status: "learning", color: (c) => c.info },
+  { status: "struggling", color: (c) => c.danger },
+  { status: "new", color: (c) => alpha(c.mutedForeground, 0.22) },
+];
+
+/** The web's progress page: where you are, this week, what stands out, focus areas, then the charts and totals. */
 export default function Progress() {
   const { data, refetch, isError } = useAnalytics();
   const refreshControl = usePullToRefresh(refetch);
@@ -21,7 +34,7 @@ export default function Progress() {
   if (data && data.totals.problems === 0)
     return (
       <Screen title="Progress">
-        <Empty icon="chart.bar.xaxis" title="Your progress fills in here" text="Solve a few problems and this page shows your activity, accuracy, time spent, and mastery across the course." />
+        <Empty icon="chart.bar.xaxis" title="Your progress fills in here" text="Solve a few problems and this page shows where you are in the course, how each week compares, and which lessons need another look." />
       </Screen>
     );
   return (
@@ -33,18 +46,19 @@ export default function Progress() {
   );
 }
 
-/** The stat grid and the first charts, pulsing, while the analytics load. */
+/** The overview, the week's figures and the first cards, pulsing, while the analytics load. */
 function ProgressSkeleton() {
   const { columns } = useLayout();
   return (
     <>
-      <Grid columns={columns(2, 3)}>
-        {Array.from({ length: 6 }, (_, i) => (
+      <Skeleton height={230} />
+      <Grid columns={columns(2, 4)}>
+        {Array.from({ length: 4 }, (_, i) => (
           <Skeleton key={i} height={92} />
         ))}
       </Grid>
-      <Skeleton height={180} />
       <Skeleton height={220} />
+      <Skeleton height={180} />
     </>
   );
 }
@@ -54,31 +68,146 @@ function ProgressBody({ data }: { data: Analytics }) {
   const t = data.totals;
   return (
     <>
-      <Grid columns={columns(2, 3)}>
-        <Stat icon="checkmark.seal.fill" tone="success" label="Problems solved" value={t.problems.toLocaleString()} />
-        <Stat icon="target" tone="primary" label="First-try accuracy" value={pct(t.accuracy)} />
-        <Stat icon="clock.fill" tone="chart2" label="Time practising" value={duration(t.timeMs)} />
-        <Stat icon="flame.fill" tone="chart4" label="Streak" value={`${t.streak.current} days`} sub={`best ${t.streak.longest}`} />
-        <Stat icon="graduationcap.fill" tone="success" label="Mastered" value={`${t.exercisesMastered}/${t.exercisesTotal}`} />
-        <Stat icon="lightbulb.fill" tone="warning" label="Hints · reveals" value={`${t.hintsUsed} · ${t.reveals}`} />
-      </Grid>
-      <Heatmap daily={data.daily} />
-      <Activity daily={data.daily} />
+      <Overview data={data} />
+      <ThisWeek week={data.week} />
       <Grid columns={columns(1, 2)}>
-        <TimeCard time={data.time} />
+        <Insights insights={data.insights} />
+        <Reviews reviews={data.reviews} next={data.queues.review[0]?.exerciseId} />
+      </Grid>
+      <FocusAreas areas={data.struggles} />
+      <Heatmap daily={data.daily} />
+      <Grid columns={columns(1, 2)}>
+        <Facts
+          title="Consistency"
+          icon="flame.fill"
+          tone="chart4"
+          facts={[
+            ["Current streak", plural(t.streak.current, "day")],
+            ["Longest streak", plural(t.streak.longest, "day")],
+            ["Days practised", data.records.activeDays.toLocaleString()],
+            ["Busiest day", data.records.bestDay ? `${data.records.bestDay.problems} on ${utcDay(data.records.bestDay.day, { day: "numeric", month: "short" })}` : "None yet"],
+          ]}
+        />
         <Levels levels={data.levels} />
       </Grid>
+      <Activity daily={data.daily} />
       <Units units={data.units} />
       <Grid columns={columns(1, 2)}>
         <Lessons title="Strengths" icon="star.fill" tone="success" items={data.strongest} empty="Keep practising: your strongest lessons appear here." />
-        <Lessons title="Weak spots" icon="exclamationmark.triangle.fill" tone="warning" items={data.weakest} empty="Nothing tricky yet. Lessons you struggle with appear here." />
+        <Facts
+          title="All time"
+          facts={[
+            ["Problems solved", t.problems.toLocaleString()],
+            ["First-try accuracy", pct(t.accuracy)],
+            ["Time solving", duration(t.timeMs)],
+            ["Sessions", t.sessions.toLocaleString()],
+            ["Hints used", t.hintsUsed.toLocaleString()],
+            ["Solutions revealed", t.reveals.toLocaleString()],
+          ]}
+        />
       </Grid>
+      <TimeCard time={data.time} />
       <Recent sessions={data.recentSessions} />
     </>
   );
 }
 
-function Stat({ icon, tone, label, value, sub }: { icon: SymbolName; tone: Tone; label: string; value: string; sub?: string }) {
+/** A set of lessons as one stacked bar: how many sit in each status. */
+function StatusBar({ counts, height = 10 }: { counts: StatusCounts; height?: number }) {
+  const { c } = useTheme();
+  const shown = STATUS_ORDER.filter((s) => counts[s.status] > 0);
+  return (
+    <View accessible accessibilityLabel={shown.map((s) => `${counts[s.status]} ${statusMeta[s.status].label.toLowerCase()}`).join(", ")} style={{ flexDirection: "row", height, gap: 2, borderRadius: 999, overflow: "hidden" }}>
+      {shown.map((s) => (
+        <View key={s.status} style={{ flex: counts[s.status], backgroundColor: s.color(c) }} />
+      ))}
+    </View>
+  );
+}
+
+/** Where the learner stands in the course, in a sentence or two, above the lesson-by-lesson breakdown. */
+function Overview({ data }: { data: Analytics }) {
+  const { c } = useTheme();
+  const { summary, totals: t } = data;
+  const { statuses, currentUnit, pace } = summary;
+  const inProgress = statuses.learning + statuses.review + statuses.struggling;
+  const sentences = [
+    inProgress > 0 && `${inProgress} more in progress and ${statuses.new} still to start in ${course.title}.`,
+    currentUnit && `You're working through ${currentUnit.title}, with ${currentUnit.mastered} of its ${currentUnit.total} lessons mastered.`,
+    pace.weeksLeft !== null && `At about ${plural(Math.max(1, Math.round(pace.lessonsPerWeek)), "new lesson")} a week, you would reach the last lesson in around ${plural(pace.weeksLeft, "week")}.`,
+  ].filter(Boolean);
+  return (
+    <Card featured style={{ padding: 18, gap: 16 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+        <MasteryRing value={summary.completion} size={92} stroke={9}>
+          <View style={{ alignItems: "center" }}>
+            <Text variant="title">{pct(summary.completion)}</Text>
+            <Text variant="caption" muted style={{ fontSize: 10, lineHeight: 12 }}>
+              mastery
+            </Text>
+          </View>
+        </MasteryRing>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text variant="label" tone="primary">
+            Where you are
+          </Text>
+          <Text variant="display" style={{ fontSize: 28, lineHeight: 31 }}>
+            {statuses.mastered > 0 ? `${statuses.mastered} of ${t.exercisesTotal} lessons mastered` : `${plural(t.exercisesStarted, "lesson")} under way`}
+          </Text>
+        </View>
+      </View>
+      {sentences.length > 0 && (
+        <Text variant="small" muted>
+          {sentences.join(" ")}
+        </Text>
+      )}
+      <View style={{ gap: 10 }}>
+        <StatusBar counts={statuses} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 6 }}>
+          {STATUS_ORDER.map((s) => (
+            <View key={s.status} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: s.color(c) }} />
+              <Text variant="caption" weight="semibold">
+                {statuses[s.status]}
+              </Text>
+              <Text variant="caption" muted>
+                {statusMeta[s.status].label}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+/** The last seven days, each figure beside its change from the seven before. */
+function ThisWeek({ week }: { week: Analytics["week"] }) {
+  const { columns } = useLayout();
+  const { current: c, previous: p } = week;
+  const compare = p.problems > 0;
+  return (
+    <View style={{ gap: 10 }}>
+      <SectionTitle
+        title="Last 7 days"
+        right={
+          <Text variant="caption" muted>
+            {compare ? "vs the 7 days before" : ""}
+          </Text>
+        }
+      />
+      <Grid columns={columns(2, 4)}>
+        <Stat icon="checkmark.seal.fill" tone="success" label="Problems solved" value={c.problems.toLocaleString()} delta={compare ? c.problems - p.problems : null} />
+        <Stat icon="target" tone="primary" label="First-try accuracy" value={c.problems ? pct(c.accuracy) : "–"} delta={compare && c.problems ? Math.round((c.accuracy - p.accuracy) * 100) : null} unit=" pts" />
+        <Stat icon="clock.fill" tone="chart2" label="Time solving" value={minutes(c.minutes)} delta={compare ? Math.round(c.minutes - p.minutes) : null} unit=" min" />
+        <Stat icon="calendar" tone="chart4" label="Days practised" value={`${c.activeDays}/7`} delta={compare ? c.activeDays - p.activeDays : null} />
+      </Grid>
+    </View>
+  );
+}
+
+/** A figure for the week and how far it moved; `delta` is null when there is no earlier week to set it against. */
+function Stat({ icon, tone, label, value, delta, unit = "" }: { icon: SymbolName; tone: Tone; label: string; value: string; delta: number | null; unit?: string }) {
   return (
     <Card style={{ flex: 1, padding: 14, gap: 2 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -90,11 +219,178 @@ function Stat({ icon, tone, label, value, sub }: { icon: SymbolName; tone: Tone;
       <Text style={{ fontSize: 24, lineHeight: 30 }} weight="semibold">
         {value}
       </Text>
-      {sub && (
-        <Text variant="caption" muted>
-          {sub}
-        </Text>
+      {delta !== null && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+          <Icon name={delta === 0 ? "minus" : delta > 0 ? "arrow.up.right" : "arrow.down.right"} size={10} tone={delta === 0 ? "muted" : delta > 0 ? "success" : "danger"} weight="bold" />
+          <Text variant="caption" weight="medium" tone={delta === 0 ? "muted" : delta > 0 ? "success" : "danger"}>
+            {delta === 0 ? "No change" : `${delta > 0 ? "+" : "−"}${Math.abs(delta).toLocaleString()}${unit}`}
+          </Text>
+        </View>
       )}
+    </Card>
+  );
+}
+
+const INSIGHT_ICON: Record<Insight["kind"], SymbolName> = {
+  comeback: "clock.arrow.circlepath",
+  accuracy: "chart.line.uptrend.xyaxis",
+  streak: "flame.fill",
+  reviews: "arrow.trianglehead.2.clockwise",
+  almost: "graduationcap.fill",
+  unit: "lightbulb.fill",
+  volume: "bolt.fill",
+  weekday: "calendar",
+};
+const INSIGHT_TONE: Record<Insight["tone"], Tone> = { positive: "success", attention: "warning", neutral: "primary" };
+
+/** What the numbers add up to, in words. */
+function Insights({ insights }: { insights: Insight[] }) {
+  const { open } = useOpenLesson();
+  const { c } = useTheme();
+  return (
+    <Card style={{ flex: 1 }}>
+      <CardHeader title="What stands out" icon="sparkles" subtitle="Patterns in how you've been practising" />
+      {insights.length === 0 ? (
+        <Text variant="small" muted style={{ padding: 16 }}>
+          Nothing unusual yet. A few more days of practice gives us trends to point out.
+        </Text>
+      ) : (
+        <View style={{ paddingVertical: 8 }}>
+          {insights.map((i) => (
+            <Pressable
+              key={i.kind}
+              disabled={!i.exerciseId}
+              onPress={() => i.exerciseId && open(i.exerciseId)}
+              style={({ pressed }) => ({ flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: pressed ? c.muted : "transparent" })}
+            >
+              <IconChip name={i.kind === "accuracy" && i.tone === "attention" ? "chart.line.downtrend.xyaxis" : INSIGHT_ICON[i.kind]} tone={INSIGHT_TONE[i.tone]} size={34} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text weight="medium">{i.title}</Text>
+                <Text variant="small" muted>
+                  {i.text}
+                </Text>
+              </View>
+              {i.exerciseId && <Icon name="chevron.right" size={13} color={c.mutedForeground} weight="semibold" style={{ alignSelf: "center" }} />}
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+/** Reviews due now and over the coming week, so the learner can see the load ahead. */
+function Reviews({ reviews, next }: { reviews: Analytics["reviews"]; next?: string }) {
+  const { open } = useOpenLesson();
+  const { c } = useTheme();
+  const max = Math.max(3, ...reviews.week.map((d) => d.count));
+  const ahead = reviews.week.reduce((a, d) => a + d.count, 0) - reviews.due;
+  return (
+    <Card style={{ flex: 1 }}>
+      <CardHeader title="Reviews" icon="arrow.trianglehead.2.clockwise" iconTone="warning" subtitle="Each lesson comes back just before you'd forget it" />
+      <View style={{ padding: 16, gap: 14 }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
+          <View>
+            <Text style={{ fontSize: 30, lineHeight: 34 }} weight="semibold">
+              {reviews.due}
+            </Text>
+            <Text variant="caption" muted>
+              due now{ahead > 0 ? ` · ${ahead} more this week` : reviews.due === 0 && reviews.nextAt ? ` · next ${relative(reviews.nextAt)}` : ""}
+            </Text>
+          </View>
+          {reviews.due > 0 && next && <Button title="Start reviewing" size="sm" variant="secondary" iconRight="arrow.right" onPress={() => open(next, "review")} />}
+        </View>
+        <View accessible accessibilityLabel={reviews.week.map((d) => `${utcDay(d.day, { weekday: "long" })}: ${d.count}`).join(", ")} style={{ flexDirection: "row", height: 110, alignItems: "flex-end", gap: 8 }}>
+          {reviews.week.map((d, i) => (
+            <View key={d.day} style={{ flex: 1, height: "100%", alignItems: "center", justifyContent: "flex-end", gap: 4 }}>
+              <Text variant="caption" muted style={{ fontSize: 10 }}>
+                {d.count || ""}
+              </Text>
+              <View style={{ width: "100%", height: `${Math.max(5, (d.count / max) * 66)}%`, borderRadius: 6, backgroundColor: d.count === 0 ? c.muted : i === 0 ? c.warning : alpha(c.warning, 0.45) }} />
+              <Text variant="caption" muted={i > 0} weight={i === 0 ? "semibold" : undefined} style={{ fontSize: 11 }}>
+                {i === 0 ? "Today" : utcDay(d.day, { weekday: "short" })}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+const CAUSE_ICON: Record<StruggleCause, SymbolName> = { errors: "xmark", reveals: "eye.fill", hints: "lightbulb.fill", slow: "timer" };
+
+/** The lessons giving the most trouble, each with what the trouble is; a tap opens practice that rebuilds it. */
+function FocusAreas({ areas }: { areas: Analytics["struggles"] }) {
+  const { open } = useOpenLesson();
+  const { c } = useTheme();
+  return (
+    <Card>
+      <CardHeader title="Focus areas" icon="dumbbell.fill" iconTone="danger" subtitle="Lessons that take you the most attempts, hints or time, and why" />
+      {areas.length === 0 ? (
+        <Text variant="small" muted style={{ padding: 16 }}>
+          No trouble spots. Nothing you&apos;ve practised is giving you more difficulty than it should.
+        </Text>
+      ) : (
+        <View style={{ paddingVertical: 6 }}>
+          {areas.map((a, i) => (
+            <View key={a.exerciseId}>
+              {i > 0 && <Separator inset={68} />}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint="Opens practice that strengthens this lesson"
+                onPress={() => open(a.exerciseId, "challenge")}
+                style={({ pressed }) => ({ flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: pressed ? c.muted : "transparent" })}
+              >
+                <MasteryRing value={a.mastery} size={40} stroke={4} color={statusMeta[a.status].ring(c)} />
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                  <Text weight="medium">{a.title}</Text>
+                  <Text variant="caption" muted>
+                    {a.unitTitle} · {pct(a.accuracy)} right first try over {plural(a.itemsSeen, "problem")}
+                  </Text>
+                  {a.causes.length > 0 && (
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+                      {a.causes.map((cause) => (
+                        <Pill key={cause.kind} label={cause.label} tone="danger" icon={CAUSE_ICON[cause.kind]} />
+                      ))}
+                    </View>
+                  )}
+                  {a.brushUp.length > 0 && (
+                    <Text variant="caption" muted style={{ marginTop: 4 }}>
+                      Brush up first: {a.brushUp.map((b) => b.title).join(", ")}
+                    </Text>
+                  )}
+                </View>
+                <Icon name="chevron.right" size={13} color={c.mutedForeground} weight="semibold" style={{ alignSelf: "center" }} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+/** Small labelled figures, two to a row. */
+function Facts({ title, icon, tone, facts }: { title: string; icon?: SymbolName; tone?: Tone; facts: [string, string][] }) {
+  const { c } = useTheme();
+  return (
+    <Card style={{ flex: 1 }}>
+      <CardHeader title={title} icon={icon} iconTone={tone} />
+      <View style={{ padding: 16 }}>
+        <Grid columns={2} gap={8}>
+          {facts.map(([label, value]) => (
+            <View key={label} style={{ backgroundColor: alpha(c.muted, 0.7), borderRadius: 12, borderCurve: "continuous", paddingHorizontal: 12, paddingVertical: 9 }}>
+              <Text variant="small" weight="semibold" numberOfLines={1}>
+                {value}
+              </Text>
+              <Text variant="caption" muted style={{ fontSize: 11 }} numberOfLines={1}>
+                {label}
+              </Text>
+            </View>
+          ))}
+        </Grid>
+      </View>
     </Card>
   );
 }
@@ -192,25 +488,31 @@ function TimeCard({ time }: { time: Analytics["time"] }) {
   );
 }
 
+/** Every unit with its lessons split by status, so strong and thin parts of the course show at a glance. */
 function Units({ units }: { units: Analytics["units"] }) {
-  const { c } = useTheme();
+  const { columns } = useLayout();
   return (
     <Card style={{ flex: 1 }}>
-      <CardHeader title="Mastery by unit" />
-      <View style={{ padding: 16, gap: 12 }}>
-        {units.map((u) => (
-          <View key={u.unitId} style={{ gap: 5 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-              <Text variant="caption" weight="medium" numberOfLines={1} style={{ flexShrink: 1 }}>
-                {u.title}
-              </Text>
-              <Text variant="caption" muted>
-                {pct(u.mastery)} · {u.started}/{u.total} started
-              </Text>
+      <CardHeader title="Mastery by unit" subtitle="Each bar is a unit's lessons, coloured by where they stand" />
+      <View style={{ padding: 16 }}>
+        <Grid columns={columns(1, 2)} gap={14}>
+          {units.map((u) => (
+            <View key={u.unitId} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <IconChip name={unitSymbol(u.icon)} tone={u.started ? "primary" : "muted"} size={32} />
+              <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                  <Text variant="small" weight="medium" numberOfLines={1} style={{ flexShrink: 1 }}>
+                    {u.title}
+                  </Text>
+                  <Text variant="caption" muted>
+                    {u.started === 0 ? "Not started" : `${u.mastered}/${u.total} mastered`}
+                  </Text>
+                </View>
+                <StatusBar counts={u.statuses} height={7} />
+              </View>
             </View>
-            <ProgressBar value={u.mastery} gradient={[c.primary, c.chart2]} />
-          </View>
-        ))}
+          ))}
+        </Grid>
       </View>
     </Card>
   );
@@ -260,7 +562,7 @@ function Lessons({ title, icon, tone, items, empty }: { title: string; icon: Sym
               <Row
                 leading={<MasteryRing value={p.effectiveMastery} size={36} stroke={3.5} color={statusMeta[p.status].ring(c)} />}
                 title={p.title}
-                subtitle={`${statusMeta[p.status].label} · struggle ${pct(p.struggle)}`}
+                subtitle={statusMeta[p.status].label}
                 onPress={() => open(p.exerciseId)}
               />
             </View>

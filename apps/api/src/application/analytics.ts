@@ -2,6 +2,7 @@ import { getGraph, type LearningMode } from "@fmc/curriculum";
 import { Effect } from "effect";
 import { mixSubjects, planDay } from "../domain/engine";
 import { NotFound } from "../domain/errors";
+import { progressReport, statusCounts, type LessonStats } from "../domain/insights";
 import { round } from "../utils/math";
 import { learnerQueues, progressView, statusOf } from "./learning";
 import { AnalyticsRepository, PracticeRepository, ProgressRepository } from "./ports";
@@ -90,6 +91,29 @@ export const analytics = (userId: string, courseId: string, mode: LearningMode) 
     const byId = new Map(rows.map((r) => [r.exercise_id, r]));
     const views = started.map((r) => progressView(r));
     const titled = (id: string) => graph.byId.get(id)?.exercise.title ?? id;
+    const now = new Date();
+    const lessons: LessonStats[] = started.map((r) => {
+      const v = progressView(r, now);
+      return {
+        exerciseId: r.exercise_id,
+        status: v.status,
+        mastery: r.mastery,
+        effectiveMastery: v.effectiveMastery,
+        struggle: r.struggle,
+        itemsSeen: r.items_seen,
+        cleanSolves: r.clean_solves,
+        wrongAttempts: r.wrong_attempts,
+        reveals: r.reveals,
+        hintsUsed: r.hints_used,
+        totalTimeMs: Number(r.total_time_ms),
+        sessionsCompleted: r.sessions_completed,
+        dueAt: r.due_at,
+        firstPracticedAt: r.first_practiced_at,
+        lastPracticedAt: r.last_practiced_at,
+      };
+    });
+    const lessonById = new Map(lessons.map((l) => [l.exerciseId, l]));
+    const streak = streaks(activeDays, now);
 
     return {
       totals: {
@@ -103,8 +127,9 @@ export const analytics = (userId: string, courseId: string, mode: LearningMode) 
         exercisesStarted: started.length,
         exercisesMastered: rows.filter((r) => statusOf(r) === "mastered").length,
         exercisesTotal: graph.refs.length,
-        streak: streaks(activeDays),
+        streak,
       },
+      ...progressReport(graph, lessons, daily, streak, activeDays.length, now),
       daily: daily.map((d) => ({
         day: d.day,
         problems: d.problems,
@@ -120,7 +145,10 @@ export const analytics = (userId: string, courseId: string, mode: LearningMode) 
           mastery: round(ps.reduce((a, p) => a + (p && p.items_seen > 0 ? p.mastery : 0), 0) / u.exercises.length),
           struggle: round(ps.filter((p) => p && p.items_seen > 0).reduce((a, p, _, arr) => a + p!.struggle / arr.length, 0)),
           started: ps.filter((p) => p && p.items_seen > 0).length,
+          mastered: u.exercises.filter((e) => lessonById.get(e.id)?.status === "mastered").length,
           total: u.exercises.length,
+          icon: u.icon,
+          statuses: statusCounts(u.exercises.map((e) => e.id), lessonById),
         };
       }),
       levels: levels.map((l) => ({ level: l.level, problems: l.problems, accuracy: l.problems ? round(l.cleanSolves / l.problems) : 0 })),
