@@ -47,6 +47,7 @@ export const trigonometry: Unit = {
       prerequisites: ["pythagorean-theorem", "proportions"],
       estimatedMinutes: 12,
       expectedSeconds: 60,
+      calculator: true,
       keyIdeas: ["$\\sin = \\frac{O}{H},\\ \\cos = \\frac{A}{H},\\ \\tan = \\frac{O}{A}$", "Use inverse trig to find angles."],
       lesson: [
         text("In similar right triangles, the **ratios** of sides depend only on the angle. These ratios have names: sine, cosine and tangent."),
@@ -79,6 +80,7 @@ export const trigonometry: Unit = {
           const ratio = fn === "sin" ? [o, h] : fn === "cos" ? [a, h] : [o, a];
           return {
             prompt: `In the triangle, find $\\${fn}\\theta$ as a fraction.`,
+            calculator: false,
             visual: { type: "rightTriangle", a: o, b: a, labels: { a: `${o}`, b: `${a}`, c: `${h}`, angle: "θ" } },
             answer: numberAnswer(ratio[0]! / ratio[1]!),
             inputHint: "e.g. 3/5",
@@ -116,6 +118,7 @@ export const trigonometry: Unit = {
       prerequisites: ["circles", "angles"],
       estimatedMinutes: 8,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["$180° = \\pi$ radians.", "One radian: the arc equals the radius."],
       lesson: [
         text("A **radian** is the angle where the arc length equals the radius. A full circle has circumference $2\\pi r$, so a full turn is $2\\pi$ radians."),
@@ -156,6 +159,7 @@ export const trigonometry: Unit = {
       prerequisites: ["right-triangle-trig", "radians"],
       estimatedMinutes: 12,
       expectedSeconds: 45,
+      calculator: false,
       keyIdeas: ["The point at angle $\\theta$ is $(\\cos\\theta, \\sin\\theta)$.", "Signs by quadrant: All, Sin, Tan, Cos."],
       lesson: [
         text("Put a right triangle inside a circle of radius 1. With hypotenuse 1, the legs **are** $\\cos\\theta$ and $\\sin\\theta$. This lets us define trig for **any** angle — even beyond $90°$. Drag the point:"),
@@ -227,6 +231,7 @@ export const trigonometry: Unit = {
       prerequisites: ["unit-circle", "transformations"],
       estimatedMinutes: 10,
       expectedSeconds: 45,
+      calculator: false,
       keyIdeas: ["$y = A\\sin(Bx)$: amplitude $|A|$, period $\\frac{2\\pi}{B}$.", "$\\cos$ is $\\sin$ shifted left by $\\frac{\\pi}{2}$."],
       lesson: [
         text("Unroll the unit circle: track the $y$-coordinate as the angle grows and you trace the **sine wave**. Track $x$ and you get cosine."),
@@ -276,6 +281,7 @@ export const trigonometry: Unit = {
       prerequisites: ["unit-circle", "pythagorean-theorem"],
       estimatedMinutes: 10,
       expectedSeconds: 55,
+      calculator: false,
       keyIdeas: [
         "$\\sin^2\\theta + \\cos^2\\theta = 1$ is Pythagoras on the unit circle.",
         "$\\tan\\theta = \\frac{\\sin\\theta}{\\cos\\theta}$",
@@ -338,6 +344,7 @@ export const trigonometry: Unit = {
       prerequisites: ["unit-circle", "trig-identities"],
       estimatedMinutes: 12,
       expectedSeconds: 70,
+      calculator: false,
       keyIdeas: [
         "$\\sin^{-1}$, $\\cos^{-1}$ and $\\tan^{-1}$ each return one **principal** angle.",
         "Use the reference angle and each quadrant's signs to find every solution in $[0°, 360°)$.",

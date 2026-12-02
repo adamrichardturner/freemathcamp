@@ -19,6 +19,7 @@ export const calculusReady: Unit = {
       prerequisites: ["average-rate-of-change", "multiplying-polynomials", "rational-operations"],
       estimatedMinutes: 12,
       expectedSeconds: 75,
+      calculator: false,
       keyIdeas: [
         "$\\dfrac{f(x + h) - f(x)}{h}$ is the slope of the secant from $x$ to $x + h$.",
         "Expand, cancel, then divide by $h$.",
@@ -91,6 +92,7 @@ export const calculusReady: Unit = {
       prerequisites: ["difference-quotient", "rational-functions", "piecewise-functions", "rationalizing"],
       estimatedMinutes: 14,
       expectedSeconds: 70,
+      calculator: false,
       keyIdeas: [
         "$\\lim_{x\\to a} f(x) = L$ means $f(x)$ gets as close to $L$ as we like when $x$ is close enough to $a$ (but not equal to it).",
         "Try direct substitution first. If you get $\\frac00$, factor and cancel (or rationalise), then substitute.",

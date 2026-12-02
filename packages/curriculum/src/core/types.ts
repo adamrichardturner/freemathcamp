@@ -108,9 +108,14 @@ export interface Problem {
   answer: Answer;
   /** Short placeholder/format hint shown in the answer box. */
   inputHint?: string;
+  /** Set only on a question that differs from its exercise's `calculator`. */
+  calculator?: boolean;
   hints: Md[];
   solution: { md: Md; tex?: string }[];
 }
+
+/** A problem as a learner gets it, which always says whether a calculator is fair game. */
+export type IssuedProblem = Problem & { calculator: boolean };
 
 export type Generator = (rng: Rng, level: Level) => Problem;
 
@@ -123,6 +128,15 @@ export interface Exercise {
   estimatedMinutes: number;
   /** Typical time a confident learner needs per problem; the engine's time baseline. */
   expectedSeconds: number;
+  /**
+   * Whether a calculator is fair game on this exercise's questions. No, when the numbers can
+   * be handled in the head or with the written methods the course teaches, or the answer
+   * is exact (a fraction, 5√3, π/4). Yes, when the answer is, or may be given as, a
+   * rounded decimal nobody would work out by hand: a power like 1.08⁷, a logarithm,
+   * the sine of an awkward angle, a root that doesn't come out whole.
+   * A generator whose questions differ sets `calculator` on the problems that go the other way.
+   */
+  calculator: boolean;
   lesson: Block[];
   generate: Generator;
   keyIdeas: Md[];

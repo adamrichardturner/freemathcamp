@@ -1,6 +1,6 @@
 "use client";
 
-import { generateProblem, type Problem } from "@fmc/curriculum";
+import { generateProblem, type IssuedProblem } from "@fmc/curriculum";
 import { ArrowRight, CalendarClock, Check, ChevronDown, Clock, Eye, LayoutDashboard, Lightbulb, Loader2, RotateCcw, Target, Trophy, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useMemo } from "react";
@@ -15,6 +15,7 @@ import type { SessionSummary } from "@/lib/api";
 import { exerciseRef, exerciseTitle } from "@/lib/course";
 import { duration, pct } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { CalculatorBadge } from "./calculator-badge";
 
 const headline = (s: SessionSummary) =>
   s.accuracy === 1 ? "Flawless session!" : s.accuracy >= 0.8 ? "Great work!" : s.accuracy >= 0.5 ? "Solid progress" : "Tough one — that's how learning feels";
@@ -210,7 +211,7 @@ function ProblemBreakdown({ summary }: { summary: SessionSummary }) {
   );
 }
 
-function ProblemRow({ item, number, problem, expectedSeconds }: { item: SummaryItem; number: number; problem: Problem | null; expectedSeconds: number }) {
+function ProblemRow({ item, number, problem, expectedSeconds }: { item: SummaryItem; number: number; problem: IssuedProblem | null; expectedSeconds: number }) {
   const outcome = OUTCOME[outcomeOf(item)];
   const smooth = smoothness(item);
   const details = [
@@ -254,6 +255,7 @@ function ProblemRow({ item, number, problem, expectedSeconds }: { item: SummaryI
         </summary>
         {problem ? (
           <div className="space-y-3 border-t bg-muted/20 px-4 py-4 sm:pl-15">
+            <CalculatorBadge allowed={problem.calculator} />
             <Md md={problem.prompt} className="font-medium" />
             {problem.tex && <Tex tex={problem.tex} display />}
             <ol className="space-y-2">

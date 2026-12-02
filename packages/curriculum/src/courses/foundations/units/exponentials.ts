@@ -18,6 +18,7 @@ export const exponentials: Unit = {
       prerequisites: ["percent-change", "zero-negative-exponents", "function-notation"],
       estimatedMinutes: 10,
       expectedSeconds: 55,
+      calculator: true,
       keyIdeas: ["$y = a\\cdot b^x$: start at $a$, multiply by $b$ each step.", "$b > 1$ grows, $0 < b < 1$ decays."],
       lesson: [
         text("Linear functions **add** the same amount each step. Exponential functions **multiply** by the same factor. That difference becomes enormous: doubling 30 times turns 1 into over a billion."),
@@ -33,6 +34,7 @@ export const exponentials: Unit = {
           const b = rng.int(2, 3);
           return {
             prompt: `If $f(x) = ${a / 50}\\cdot${b}^x$, find $f(${t})$.`,
+            calculator: false,
             answer: numberAnswer((a / 50) * b ** t),
             hints: [`Work out $${b}^{${t}}$ first.`],
             solution: [
@@ -67,6 +69,7 @@ export const exponentials: Unit = {
       prerequisites: ["exponential-functions", "inverse-functions"],
       estimatedMinutes: 10,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["$\\log_b x = y \\iff b^y = x$", "Logarithms undo exponentials."],
       lesson: [
         text("$\\log_2 8$ asks: **2 to what power gives 8?** Since $2^3 = 8$, $\\log_2 8 = 3$. A logarithm *is* an exponent."),
@@ -106,6 +109,7 @@ export const exponentials: Unit = {
       prerequisites: ["logarithms", "exponent-rules"],
       estimatedMinutes: 10,
       expectedSeconds: 55,
+      calculator: false,
       keyIdeas: ["$\\log(ab) = \\log a + \\log b$", "$\\log(a^n) = n\\log a$"],
       lesson: [
         text("Each log law is an exponent law in disguise. Multiplying powers adds exponents, so logs of products add."),
@@ -163,6 +167,7 @@ export const exponentials: Unit = {
       prerequisites: ["log-laws", "exponential-functions"],
       estimatedMinutes: 10,
       expectedSeconds: 55,
+      calculator: true,
       keyIdeas: [
         "$e = \\lim_{n\\to\\infty}\\left(1 + \\frac1n\\right)^n \\approx 2.71828$",
         "$\\ln x = \\log_e x$, so $\\ln e = 1$, $\\ln 1 = 0$ and $e^{\\ln x} = x$.",
@@ -184,6 +189,7 @@ export const exponentials: Unit = {
             return {
               prompt: "Evaluate.",
               tex: r`\ln\left(e^{${k}}\right)`,
+              calculator: false,
               answer: numberAnswer(k),
               hints: ["ln and e to the power undo each other."],
               solution: [
@@ -195,6 +201,7 @@ export const exponentials: Unit = {
             return {
               prompt: "Evaluate.",
               tex: r`e^{\ln ${k}}`,
+              calculator: false,
               answer: numberAnswer(k),
               hints: ["e to the power and ln undo each other."],
               solution: [
@@ -292,6 +299,7 @@ export const exponentials: Unit = {
       prerequisites: ["log-laws"],
       estimatedMinutes: 10,
       expectedSeconds: 70,
+      calculator: false,
       keyIdeas: ["Same base: equate exponents.", "Otherwise take logs of both sides."],
       lesson: [
         text("If both sides can be written with the **same base**, set the exponents equal. Otherwise, take a logarithm of both sides and use the power law."),
@@ -326,6 +334,7 @@ export const exponentials: Unit = {
         const ans = round(Math.log(c) / Math.log(b), 2);
         return {
           prompt: "Solve for $x$ to 2 decimal places.",
+          calculator: true,
           tex: `${b}^x = ${c}`,
           answer: numberAnswer(ans, { tolerance: 0.003 }),
           hints: ["Take the log of both sides.", "Use the power law to bring x down."],

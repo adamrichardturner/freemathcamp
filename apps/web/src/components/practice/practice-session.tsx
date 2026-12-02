@@ -1,6 +1,6 @@
 "use client";
 
-import { evaluate, generateProblem, type Problem } from "@fmc/curriculum";
+import { evaluate, generateProblem, type IssuedProblem, type Problem } from "@fmc/curriculum";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowRight, Check, Eye, Lightbulb, Loader2, TrendingDown, TrendingUp, X } from "lucide-react";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
@@ -18,6 +18,7 @@ import { api, ApiError, type AttemptResponse, type PracticeItem, type PracticeMo
 import { COURSE_ID, exerciseRef } from "@/lib/course";
 import { playSound, preloadSounds } from "@/lib/sound";
 import { cn } from "@/lib/utils";
+import { CalculatorBadge } from "./calculator-badge";
 import { SessionSummaryView } from "./session-summary";
 
 type ItemState =
@@ -133,6 +134,7 @@ function PracticeSkeleton() {
       </div>
       <div className="overflow-hidden rounded-2xl border bg-card">
         <div className="space-y-5 p-5 sm:p-7">
+          <Skeleton className="h-[34px] w-40 rounded-full" />
           <Skeleton className="h-6 w-3/4" />
           <Skeleton className="h-24 rounded-xl" />
           <Skeleton className="h-12 rounded-xl" />
@@ -193,7 +195,7 @@ function ProblemCard({
 }: {
   sessionId: string;
   item: PracticeItem;
-  problem: Problem;
+  problem: IssuedProblem;
   state: ItemState;
   onResolved: (correct: boolean, r: Resolution, revealed?: string) => void;
   onNext: () => void;
@@ -213,15 +215,21 @@ function ProblemCard({
   const isChoice = problem.answer.kind === "choice";
 
   useEffect(() => {
-    if (!resolved) return inputRef.current?.focus();
+    const card = cardRef.current;
+    const behavior: ScrollBehavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    if (!resolved) {
+      inputRef.current?.focus();
+      // The last problem was left scrolled to the end of its solution. If that leaves the top of
+      // this one behind the header, bring the question (and its calculator badge) back into view.
+      if (card && card.getBoundingClientRect().top < parseFloat(getComputedStyle(card).scrollMarginTop) - 16) card.scrollIntoView({ block: "start", behavior });
+      return;
+    }
     nextRef.current?.focus({ preventScroll: true });
     // Resolving swaps the question for the solution, which changes the card's height. Once the
     // new layout has settled, bring the solution and the Next button to the bottom of the
     // viewport (the card's scroll margin keeps a small gap).
     // The solution keeps settling for a moment (typeset maths, visuals), so re-align as it grows.
-    const card = cardRef.current;
     if (!card) return;
-    const behavior: ScrollBehavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     const align = () => card.scrollIntoView({ block: "end", behavior });
     const frame = requestAnimationFrame(align);
     const observer = new ResizeObserver(align);
@@ -278,9 +286,12 @@ function ProblemCard({
   const preview = !isChoice && answer.trim() ? evaluate(answer.replace(/%\s*$/, "")) : null;
 
   return (
-    <motion.div ref={cardRef} animate={shake} className="scroll-mb-6 overflow-hidden rounded-2xl border bg-card shadow-sm">
+    <motion.div ref={cardRef} animate={shake} className="scroll-mt-20 scroll-mb-6 overflow-hidden rounded-2xl border bg-card shadow-sm">
       <div className="space-y-5 p-5 sm:p-7">
-        <Md md={problem.prompt} className="text-lg font-medium" />
+        <div className="space-y-3">
+          <CalculatorBadge allowed={problem.calculator} />
+          <Md md={problem.prompt} className="text-lg font-medium" />
+        </div>
         {problem.tex && (
           <div className="rounded-xl bg-muted/40 px-4 py-5 text-center">
             <Tex tex={problem.tex} display className="text-2xl sm:text-3xl" />

@@ -27,6 +27,7 @@ export const integers: Unit = {
       prerequisites: ["add-subtract"],
       estimatedMinutes: 5,
       expectedSeconds: 20,
+      calculator: false,
       keyIdeas: ["Further right means greater.", "$-7 < -2$ because $-7$ is further left."],
       lesson: [
         text("Negative numbers measure things below a starting point — temperatures below freezing, debts, depths below sea level. On the number line they sit to the **left** of zero."),
@@ -61,6 +62,7 @@ export const integers: Unit = {
       prerequisites: ["negative-numbers"],
       estimatedMinutes: 8,
       expectedSeconds: 25,
+      calculator: false,
       keyIdeas: ["Adding a negative moves left.", "Subtracting a negative is adding: $a - (-b) = a + b$."],
       lesson: [
         text("Think of the number line as a road. **Adding** a positive moves right, adding a negative moves left."),
@@ -94,6 +96,7 @@ export const integers: Unit = {
       prerequisites: ["add-subtract-integers", "multiplication"],
       estimatedMinutes: 7,
       expectedSeconds: 25,
+      calculator: false,
       keyIdeas: ["Same signs → positive.", "Different signs → negative."],
       lesson: [
         text("Multiplying by a negative **flips** a number to the other side of zero. Flip twice and you're back where you started — that is why a negative times a negative is positive."),
@@ -152,6 +155,7 @@ export const integers: Unit = {
       prerequisites: ["negative-numbers"],
       estimatedMinutes: 5,
       expectedSeconds: 25,
+      calculator: false,
       keyIdeas: ["$|x|$ is the distance from $x$ to $0$.", "$|a - b|$ is the distance between $a$ and $b$."],
       lesson: [
         text("The **absolute value** $|x|$ is how far $x$ is from zero, ignoring direction. Distances are never negative, so $|x| \\ge 0$."),

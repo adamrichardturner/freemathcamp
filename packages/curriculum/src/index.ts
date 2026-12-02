@@ -1,6 +1,6 @@
 import { buildGraph, type CourseGraph } from "./core/graph";
 import { createRng } from "./core/rng";
-import type { Course, ExerciseRef, Level, Problem } from "./core/types";
+import type { Course, ExerciseRef, IssuedProblem, Level } from "./core/types";
 import { foundations } from "./courses/foundations";
 
 export * from "./core/access";
@@ -26,5 +26,7 @@ export const getExercise = (courseId: string, exerciseId: string): ExerciseRef |
   graphs.get(courseId)?.byId.get(exerciseId);
 
 /** Deterministically regenerates a problem; the server uses this to grade. */
-export const generateProblem = (ref: ExerciseRef, seed: number, level: Level): Problem =>
-  ref.exercise.generate(createRng(seed), level);
+export const generateProblem = (ref: ExerciseRef, seed: number, level: Level): IssuedProblem => {
+  const problem = ref.exercise.generate(createRng(seed), level);
+  return { ...problem, calculator: problem.calculator ?? ref.exercise.calculator };
+};

@@ -2,6 +2,7 @@
 
 import { generateProblem, getExercise, type Level } from "@fmc/curriculum";
 import { Tex } from "@fmc/web/components/math/tex";
+import { CalculatorBadge } from "@fmc/web/components/practice/calculator-badge";
 import "./katex.generated.css";
 import "mafs/core.css";
 import type { DOMProps } from "expo/dom";
@@ -54,7 +55,13 @@ export default function ProblemContent({
   dom?: DOMProps;
 }) {
   useScheme(scheme);
-  useReady(onReady);
+  // The screen keeps the problem under a skeleton until it has laid out, so the calculator
+  // badge waits for that before it plays, then for the fade that reveals it.
+  const [ready, setReady] = useState(false);
+  useReady(async () => {
+    setReady(true);
+    await onReady?.();
+  });
   const problem = useMemo(() => {
     const ref = getExercise(courseId, exerciseId);
     return ref ? generateProblem(ref, seed, level) : null;
@@ -83,7 +90,10 @@ export default function ProblemContent({
   const visual = showSolution ? problem.solutionVisual : problem.visual;
   return (
     <div className="space-y-5 px-0.5 pb-1" style={screenWidth}>
-      <Md md={problem.prompt} className="text-lg font-medium" />
+      <div className="space-y-3">
+        <CalculatorBadge allowed={problem.calculator} play={ready} delay={0.35} />
+        <Md md={problem.prompt} className="text-lg font-medium" />
+      </div>
       {problem.tex && (
         <div className="rounded-xl bg-muted/40 px-4 py-5 text-center">
           <Tex tex={problem.tex} display className="text-2xl" />

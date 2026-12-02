@@ -405,6 +405,7 @@ function HeldProblemContent(props: Omit<ComponentProps<typeof ProblemContent>, "
 function ProblemCardSkeleton() {
   return (
     <Card style={{ padding: 16, gap: 16 }}>
+      <Skeleton height={34} width={160} style={{ borderRadius: 999 }} />
       <Skeleton height={22} width="85%" />
       <Skeleton height={90} />
       <Skeleton height={54} />

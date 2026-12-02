@@ -18,6 +18,7 @@ export const arithmetic: Unit = {
       prerequisites: [],
       estimatedMinutes: 6,
       expectedSeconds: 20,
+      calculator: false,
       keyIdeas: ["Each place is worth 10× the place to its right.", "A digit's value = digit × its place value."],
       lesson: [
         text("Our number system is **base ten**: ten digits (0–9) whose meaning changes with their position. Moving one place to the left multiplies a digit's value by $10$."),
@@ -60,6 +61,7 @@ export const arithmetic: Unit = {
       prerequisites: ["place-value"],
       estimatedMinutes: 6,
       expectedSeconds: 25,
+      calculator: false,
       keyIdeas: ["Line up places and work right to left.", "Subtraction undoes addition."],
       lesson: [
         text("Adding combines amounts; subtracting finds the difference between them. On a number line, adding moves **right** and subtracting moves **left**."),
@@ -91,6 +93,7 @@ export const arithmetic: Unit = {
       prerequisites: ["add-subtract"],
       estimatedMinutes: 8,
       expectedSeconds: 30,
+      calculator: false,
       keyIdeas: ["$a \\times b$ counts the items in $a$ rows of $b$.", "Split numbers by place value to multiply big numbers."],
       lesson: [
         text("Multiplication is fast repeated addition. $4 \\times 6$ means four groups of six — picture a grid with $4$ rows and $6$ columns."),
@@ -120,6 +123,7 @@ export const arithmetic: Unit = {
       prerequisites: ["multiplication"],
       estimatedMinutes: 8,
       expectedSeconds: 35,
+      calculator: false,
       keyIdeas: ["$a \\div b$ asks: how many $b$'s fit in $a$?", "dividend = divisor × quotient + remainder"],
       lesson: [
         text("Division splits a quantity into equal groups. $24 \\div 6$ asks **how many groups of 6 fit into 24?** Because $6 \\times 4 = 24$, the answer is $4$."),
@@ -166,6 +170,7 @@ export const arithmetic: Unit = {
       prerequisites: ["multiplication", "division"],
       estimatedMinutes: 8,
       expectedSeconds: 45,
+      calculator: false,
       keyIdeas: ["Brackets → Exponents → × ÷ (left to right) → + − (left to right)."],
       lesson: [
         text("An expression like $2 + 3 \\times 4$ needs a rule so everyone gets the same answer. Mathematicians agree on an order, often remembered as **PEMDAS** or **BIDMAS**."),
@@ -229,6 +234,7 @@ export const arithmetic: Unit = {
       prerequisites: ["division"],
       estimatedMinutes: 6,
       expectedSeconds: 30,
+      calculator: false,
       keyIdeas: ["A factor divides evenly. A multiple is a times-table entry.", "Factors come in pairs."],
       lesson: [
         text("A **factor** of $n$ divides $n$ with no remainder. A **multiple** of $n$ is $n$ times a whole number. So $4$ is a factor of $12$, and $12$ is a multiple of $4$."),
@@ -277,6 +283,7 @@ export const arithmetic: Unit = {
       prerequisites: ["factors-multiples", "exponent-basics"],
       estimatedMinutes: 8,
       expectedSeconds: 45,
+      calculator: false,
       keyIdeas: ["A prime has exactly two factors: 1 and itself.", "Every whole number > 1 has one unique prime factorization."],
       lesson: [
         text("A **prime** number has exactly two factors: $1$ and itself — $2, 3, 5, 7, 11, 13, \\dots$ A number with more factors is **composite**. ($1$ is neither.)"),
@@ -318,9 +325,12 @@ export const arithmetic: Unit = {
         const wrong2 = `$${texPrimeFactorization(Math.max(2, n / largest))} \\cdot ${largest * largest}$`;
         // Drop the smallest prime (not a random one), so the same number always comes with the same options.
         const wrong3 = `$${texPrimeFactorization(n / primeFactors(n)[0]!)}$`;
+        // Past three digits, the dividing down is too long to do reliably by hand.
+        const calculator = n > 1000;
         return rng.chance(0.5)
           ? {
               prompt: `Which is the prime factorization of $${n}$?`,
+              calculator,
               ...multipleChoice(rng, correct, [wrong1, wrong2, wrong3]),
               solutionVisual: { type: "factorTree", value: n },
               hints: ["Divide by the smallest prime repeatedly.", "Every factor in the answer must be prime."],
@@ -332,6 +342,7 @@ export const arithmetic: Unit = {
             }
           : {
               prompt: `What is the **largest** prime factor of $${n}$?`,
+              calculator,
               answer: numberAnswer(largest),
               hints: ["Divide out small primes first: 2, then 3, then 5…"],
               solution: [
@@ -349,6 +360,7 @@ export const arithmetic: Unit = {
       prerequisites: ["prime-factorization"],
       estimatedMinutes: 8,
       expectedSeconds: 50,
+      calculator: false,
       keyIdeas: ["GCF: the biggest number dividing both.", "LCM: the smallest number both divide into.", "$\\gcd(a,b)\\cdot\\text{lcm}(a,b) = ab$"],
       lesson: [
         text("The **greatest common factor** (GCF) of two numbers is the largest number dividing both. The **least common multiple** (LCM) is the smallest number both divide into. You'll use the LCM constantly to add fractions."),
