@@ -1,5 +1,11 @@
 # @fmc/web
 
+## 0.4.1
+
+### Patch Changes
+
+- [#49](https://github.com/adamrichardturner/freemathcamp/pull/49) [`ac21e82`](https://github.com/adamrichardturner/freemathcamp/commit/ac21e829a5ab8d31d3a2ca01dbdf7b6bdf723c6c) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Update Next.js to 16.4.5, which fixes seven moderate-severity security advisories affecting 16.4.3.
+
 ## 0.4.0
 
 ### Minor Changes
