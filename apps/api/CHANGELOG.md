@@ -1,5 +1,12 @@
 # @fmc/api
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [[`b79fc1b`](https://github.com/adamrichardturner/freemathcamp/commit/b79fc1b902d8d4a73bcf77746dbbc1c81184ad6e)]:
+  - @fmc/curriculum@0.2.0
+
 ## 0.2.0
 
 ### Minor Changes
