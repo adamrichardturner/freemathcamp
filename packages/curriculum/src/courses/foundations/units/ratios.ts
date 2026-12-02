@@ -17,6 +17,7 @@ export const ratios: Unit = {
       prerequisites: ["equivalent-fractions"],
       estimatedMinutes: 7,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["$a : b$ compares two quantities.", "To share in a ratio, find the value of one part."],
       lesson: [
         text("A **ratio** compares quantities. If a recipe uses 2 cups of flour for every 3 cups of milk, the ratio of flour to milk is $2 : 3$. Like fractions, ratios simplify: $10 : 15 = 2 : 3$."),
@@ -67,6 +68,7 @@ export const ratios: Unit = {
       prerequisites: ["ratios", "decimal-arithmetic"],
       estimatedMinutes: 6,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["A unit rate is \"per one\".", "speed = distance ÷ time"],
       lesson: [
         text("A **rate** compares quantities with different units, like $150$ km in $3$ hours. A **unit rate** scales it to one unit: $50$ km **per** hour."),
@@ -111,6 +113,7 @@ export const ratios: Unit = {
       prerequisites: ["ratios", "multiply-fractions"],
       estimatedMinutes: 8,
       expectedSeconds: 50,
+      calculator: false,
       keyIdeas: ["A proportion says two ratios are equal.", "Cross-multiply: $\\frac{a}{b}=\\frac{c}{d} \\Rightarrow ad = bc$."],
       lesson: [
         text("A **proportion** states that two ratios are equal. If 3 notebooks cost £7.50, then 5 notebooks cost $x$ where $\\frac{3}{7.50} = \\frac{5}{x}$."),

@@ -27,6 +27,7 @@ export const exponents: Unit = {
       prerequisites: ["multiplication"],
       estimatedMinutes: 6,
       expectedSeconds: 25,
+      calculator: false,
       keyIdeas: ["$b^n$ multiplies $b$ by itself $n$ times.", "$(-2)^2 = 4$ but $-2^2 = -4$."],
       lesson: [
         text("An **exponent** tells you how many times to multiply the **base** by itself. $2^5 = 2\\times2\\times2\\times2\\times2 = 32$."),
@@ -74,6 +75,7 @@ export const exponents: Unit = {
       prerequisites: ["exponent-basics"],
       estimatedMinutes: 10,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["$a^m a^n = a^{m+n}$", "$\\frac{a^m}{a^n} = a^{m-n}$", "$(a^m)^n = a^{mn}$"],
       lesson: [
         text("Counting factors explains every exponent law. $2^3 \\times 2^4$ is three 2s times four 2s — seven 2s in total."),
@@ -122,6 +124,7 @@ export const exponents: Unit = {
       prerequisites: ["exponent-rules", "fraction-basics"],
       estimatedMinutes: 7,
       expectedSeconds: 35,
+      calculator: false,
       keyIdeas: ["$a^0 = 1$ for $a \\neq 0$.", "$a^{-n} = \\frac{1}{a^n}$"],
       lesson: [
         text("Follow the pattern: each step down in the exponent **divides by the base**."),
@@ -182,6 +185,7 @@ export const exponents: Unit = {
       prerequisites: ["exponent-basics"],
       estimatedMinutes: 6,
       expectedSeconds: 30,
+      calculator: false,
       keyIdeas: ["$\\sqrt{n}$ is the non-negative number whose square is $n$.", "Non-perfect squares lie between consecutive integers."],
       lesson: [
         text("The **square root** $\\sqrt{n}$ asks: which non-negative number squared gives $n$? A square of area $49$ has side $\\sqrt{49} = 7$."),
@@ -233,6 +237,7 @@ export const exponents: Unit = {
       prerequisites: ["square-roots", "prime-factorization"],
       estimatedMinutes: 9,
       expectedSeconds: 50,
+      calculator: false,
       keyIdeas: ["$\\sqrt{ab} = \\sqrt{a}\\sqrt{b}$", "Pull out the largest perfect-square factor."],
       lesson: [
         rule("Product rule for roots", r`\sqrt{ab} = \sqrt{a}\cdot\sqrt{b} \qquad \sqrt{\frac{a}{b}} = \frac{\sqrt a}{\sqrt b}`),
@@ -281,6 +286,7 @@ export const exponents: Unit = {
       prerequisites: ["zero-negative-exponents", "decimals"],
       estimatedMinutes: 7,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["$a \\times 10^n$ with $1 \\le a < 10$.", "Multiply: multiply the $a$'s, add the exponents."],
       lesson: [
         text("Scientists write the distance to the Sun as $1.5 \\times 10^{8}$ km and a bacterium's width as $2 \\times 10^{-6}$ m. **Scientific notation** is a number between 1 and 10 times a power of ten."),
@@ -339,6 +345,7 @@ export const exponents: Unit = {
       prerequisites: ["simplifying-radicals", "zero-negative-exponents"],
       estimatedMinutes: 9,
       expectedSeconds: 45,
+      calculator: false,
       keyIdeas: ["$a^{1/n} = \\sqrt[n]{a}$", "$a^{m/n} = (\\sqrt[n]{a})^m$"],
       lesson: [
         text("If the exponent laws keep working, then $(9^{1/2})^2 = 9^1 = 9$. So $9^{1/2}$ must be the square root of 9."),

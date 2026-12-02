@@ -6,6 +6,8 @@ import { lines, type Step } from "../../../core/working";
 const r = String.raw;
 
 const triples = pythagoreanTriples;
+/** Squares up to 25² are ones to know or work out on paper; a root past that is calculator work. */
+const bigRoot = (c: number) => c > 25;
 
 export const geometry: Unit = {
   id: "geometry",
@@ -20,6 +22,7 @@ export const geometry: Unit = {
       prerequisites: ["add-subtract"],
       estimatedMinutes: 7,
       expectedSeconds: 30,
+      calculator: false,
       keyIdeas: ["Angles on a straight line sum to 180°.", "Angles around a point sum to 360°.", "Vertically opposite angles are equal."],
       lesson: [
         text("An **angle** measures a turn. A full turn is $360°$, a straight line $180°$, a right angle $90°$. Drag the slider to explore:"),
@@ -61,6 +64,7 @@ export const geometry: Unit = {
       prerequisites: ["angles"],
       estimatedMinutes: 6,
       expectedSeconds: 35,
+      calculator: false,
       keyIdeas: ["$A + B + C = 180°$", "Isosceles triangles have two equal base angles."],
       lesson: [
         text("Tear the corners off any paper triangle and line them up: they always form a straight line. The interior angles of a triangle sum to $180°$."),
@@ -105,6 +109,7 @@ export const geometry: Unit = {
       prerequisites: ["square-roots", "triangles"],
       estimatedMinutes: 10,
       expectedSeconds: 50,
+      calculator: false,
       keyIdeas: ["$a^2 + b^2 = c^2$, where $c$ is the hypotenuse.", "To find a leg, subtract: $a^2 = c^2 - b^2$."],
       lesson: [
         text("In a right triangle, the squares on the two shorter sides together have exactly the same area as the square on the longest side (the **hypotenuse**). Change the legs and watch the areas:"),
@@ -120,6 +125,8 @@ export const geometry: Unit = {
           const [o, i] = simplifyRoot(x * x + y * y);
           return {
             prompt: `The legs of a right triangle are $${x}$ and $${y}$. Find the hypotenuse to 2 d.p.`,
+            // Only a whole-number hypotenuse (legs 3 and 4, 6 and 8) comes out without one.
+            calculator: i !== 1,
             answer: numberAnswer(round(Math.sqrt(x * x + y * y), 2), { tolerance: 0.003 }),
             visual: { type: "rightTriangle", a: x, b: y, labels: { a: `${x}`, b: `${y}`, c: "c" } },
             hints: ["c² = a² + b²", "Take the square root at the end."],
@@ -137,6 +144,7 @@ export const geometry: Unit = {
         return findHyp
           ? {
               prompt: "Find the hypotenuse $c$.",
+              calculator: bigRoot(c),
               visual: { type: "rightTriangle", a, b, labels: { a: `${a}`, b: `${b}`, c: "c" } },
               answer: numberAnswer(c),
               hints: ["Square both legs and add them.", "Take the square root."],
@@ -148,6 +156,7 @@ export const geometry: Unit = {
             }
           : {
               prompt: "Find the missing leg $a$.",
+              calculator: bigRoot(c),
               visual: { type: "rightTriangle", a, b, labels: { a: "a", b: `${b}`, c: `${c}` } },
               answer: numberAnswer(a),
               hints: ["The hypotenuse is the longest side.", "a² = c² − b²"],
@@ -166,6 +175,7 @@ export const geometry: Unit = {
       prerequisites: ["multiplication", "fraction-basics"],
       estimatedMinutes: 8,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["Perimeter: distance around. Area: space inside.", "Triangle = half a rectangle: $\\frac12 bh$."],
       lesson: [
         text("**Perimeter** is the distance around a shape (units). **Area** is the surface it covers (square units)."),
@@ -215,6 +225,7 @@ export const geometry: Unit = {
       prerequisites: ["area-perimeter", "exponent-basics"],
       estimatedMinutes: 8,
       expectedSeconds: 45,
+      calculator: true,
       keyIdeas: ["$C = 2\\pi r$", "$A = \\pi r^2$"],
       lesson: [
         text("For every circle, circumference ÷ diameter is the same number: $\\pi \\approx 3.14159$. Drag the radius:"),
@@ -251,6 +262,7 @@ export const geometry: Unit = {
       prerequisites: ["circles"],
       estimatedMinutes: 9,
       expectedSeconds: 55,
+      calculator: true,
       keyIdeas: ["Prism/cylinder: base area × height.", "Cone/pyramid: one third of that."],
       lesson: [
         text("The volume of any **prism** or **cylinder** is its cross-sectional area times its length. Pointed shapes (cones, pyramids) hold exactly **one third** as much."),
@@ -288,6 +300,7 @@ export const geometry: Unit = {
         const curved = !desc.startsWith("a box");
         return {
           prompt: `Find the volume of ${desc}${curved ? ", to 2 d.p. or exactly in terms of $\\pi$" : ""}.`,
+          calculator: curved,
           answer: numberAnswer(ans, { tolerance: 0.0006 }),
           inputHint: curved ? "e.g. 53.41 or 17pi" : undefined,
           hints: ["Find the area of the base, then multiply by the height.", "Cones and pyramids: divide by 3."],
@@ -302,6 +315,7 @@ export const geometry: Unit = {
       prerequisites: ["pythagorean-theorem", "coordinate-plane"],
       estimatedMinutes: 8,
       expectedSeconds: 50,
+      calculator: false,
       keyIdeas: ["$d = \\sqrt{(x_2-x_1)^2 + (y_2-y_1)^2}$", "Midpoint: average the coordinates."],
       lesson: [
         text("The horizontal and vertical gaps between two points form the legs of a right triangle. Pythagoras gives the straight-line distance."),
@@ -311,7 +325,7 @@ export const geometry: Unit = {
       ],
       generate: (rng, level) => {
         // Shorter triples keep both points close enough to the origin to picture.
-        const [a, b] = rng.pick(triples.filter(([, , c]) => c <= 29));
+        const [a, b, c] = rng.pick(triples.filter(([, , hyp]) => hyp <= 29));
         const x1 = rng.int(-6, 4), y1 = rng.int(-6, 4);
         const sx = rng.sign(), sy = rng.sign();
         const x2 = x1 + sx * a, y2 = y1 + sy * b;
@@ -329,6 +343,7 @@ export const geometry: Unit = {
           };
         return {
           prompt: `Find the distance between $(${x1}, ${y1})$ and $(${x2}, ${y2})$.`,
+          calculator: bigRoot(c),
           answer: numberAnswer(Math.hypot(a, b)),
           hints: [`Horizontal gap: ${a}. Vertical gap: ${b}.`, "Use Pythagoras."],
           solution: [
@@ -346,6 +361,7 @@ export const geometry: Unit = {
       prerequisites: ["distance-midpoint", "completing-the-square"],
       estimatedMinutes: 10,
       expectedSeconds: 60,
+      calculator: false,
       keyIdeas: [
         "A circle is every point at distance $r$ from its centre $(h, k)$.",
         "$(x - h)^2 + (y - k)^2 = r^2$. Watch the signs: $(x + 3)^2$ means $h = -3$.",

@@ -26,6 +26,7 @@ export const sequences: Unit = {
       prerequisites: ["slope-intercept", "evaluating-expressions"],
       estimatedMinutes: 8,
       expectedSeconds: 45,
+      calculator: false,
       keyIdeas: ["$a_n = a_1 + (n - 1)d$", "Arithmetic sequences are linear functions on whole numbers."],
       lesson: [
         text("In an **arithmetic sequence** you add the same **common difference** $d$ each time: $5, 8, 11, 14, \\dots$ has $d = 3$."),
@@ -70,6 +71,7 @@ export const sequences: Unit = {
       prerequisites: ["arithmetic-sequences", "exponential-functions"],
       estimatedMinutes: 9,
       expectedSeconds: 50,
+      calculator: false,
       keyIdeas: ["$a_n = a_1 r^{n-1}$", "If $|r| < 1$, the infinite sum converges: $S_\\infty = \\frac{a_1}{1 - r}$."],
       lesson: [
         text("A **geometric sequence** multiplies by a **common ratio** $r$ each step: $3, 6, 12, 24, \\dots$ has $r = 2$. It's the discrete version of exponential growth."),
@@ -118,6 +120,7 @@ export const sequences: Unit = {
       prerequisites: ["arithmetic-sequences"],
       estimatedMinutes: 8,
       expectedSeconds: 55,
+      calculator: false,
       keyIdeas: ["$\\sum_{k=1}^{n} f(k)$: plug in $k = 1, 2, \\dots, n$ and add.", "$\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}$"],
       lesson: [
         text("The Greek letter $\\Sigma$ (sigma) means **sum**. The bottom gives the starting value of the index, the top gives the last value."),
@@ -154,6 +157,7 @@ export const sequences: Unit = {
       prerequisites: ["sigma-notation", "multiplying-polynomials"],
       estimatedMinutes: 11,
       expectedSeconds: 60,
+      calculator: false,
       keyIdeas: [
         "$\\binom{n}{k} = \\frac{n!}{k!\\,(n - k)!}$ counts the ways to choose $k$ things from $n$.",
         "$(a + b)^n = \\sum_{k=0}^{n} \\binom{n}{k} a^{n-k} b^k$",

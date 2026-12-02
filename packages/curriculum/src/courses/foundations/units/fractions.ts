@@ -29,6 +29,7 @@ export const fractions: Unit = {
       prerequisites: ["division"],
       estimatedMinutes: 6,
       expectedSeconds: 20,
+      calculator: false,
       keyIdeas: ["The denominator says how many equal parts; the numerator says how many you take.", "$\\frac{a}{b}$ also means $a \\div b$."],
       lesson: [
         text("A fraction $\\frac{a}{b}$ describes $a$ parts of a whole cut into $b$ **equal** parts. The bottom number is the **denominator**, the top is the **numerator**."),
@@ -53,6 +54,8 @@ export const fractions: Unit = {
           };
         return {
           prompt: `The number line from $0$ to $1$ is cut into $${d}$ equal parts. Write $\\frac{${n}}{${d}}$ as a decimal (to 2 d.p.).`,
+          // Dividing by a single digit is short division; by 11 or more it is only hand work when the decimal stops.
+          calculator: d / gcd(n, d) > 10 && 10000 % (d / gcd(n, d)) !== 0,
           visual: { type: "numberLine", min: 0, max: 1, step: 1 / d },
           answer: numberAnswer(n / d, { tolerance: 0.006, form: "decimal" }),
           inputHint: "e.g. 0.38",
@@ -72,6 +75,7 @@ export const fractions: Unit = {
       prerequisites: ["fraction-basics", "gcf-lcm"],
       estimatedMinutes: 7,
       expectedSeconds: 30,
+      calculator: false,
       keyIdeas: ["Multiply or divide top and bottom by the same number.", "Simplest form: divide both by their GCF."],
       lesson: [
         text("$\\frac{1}{2}$, $\\frac{2}{4}$ and $\\frac{4}{8}$ all describe the same amount. Cutting each piece into more pieces doesn't change how much you have."),
@@ -119,6 +123,7 @@ export const fractions: Unit = {
       prerequisites: ["equivalent-fractions"],
       estimatedMinutes: 6,
       expectedSeconds: 30,
+      calculator: false,
       keyIdeas: ["Rewrite with a common denominator, then compare numerators.", "Or cross-multiply."],
       lesson: [
         text("Comparing $\\frac{2}{3}$ and $\\frac{3}{5}$ is hard because the pieces are different sizes. Rewrite them with the **same denominator** and the pieces match."),
@@ -156,6 +161,7 @@ export const fractions: Unit = {
       prerequisites: ["equivalent-fractions", "gcf-lcm"],
       estimatedMinutes: 10,
       expectedSeconds: 60,
+      calculator: false,
       keyIdeas: ["You can only add pieces of the same size.", "Use the LCM of the denominators."],
       lesson: [
         text("You can add $\\frac{1}{5} + \\frac{2}{5} = \\frac{3}{5}$ directly — the pieces are the same size. For different denominators, first convert to a **common denominator**."),
@@ -197,6 +203,7 @@ export const fractions: Unit = {
       prerequisites: ["equivalent-fractions", "multiplication"],
       estimatedMinutes: 6,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["$\\frac{a}{b}\\cdot\\frac{c}{d} = \\frac{ac}{bd}$", "\"Of\" means multiply: $\\frac12$ of $\\frac34$ is $\\frac38$."],
       lesson: [
         text("Multiplying fractions is the easiest operation: multiply the numerators, multiply the denominators. Taking $\\frac{1}{2}$ **of** $\\frac{3}{4}$ means $\\frac12 \\times \\frac34$."),
@@ -238,6 +245,7 @@ export const fractions: Unit = {
       prerequisites: ["multiply-fractions"],
       estimatedMinutes: 7,
       expectedSeconds: 45,
+      calculator: false,
       keyIdeas: ["Dividing by $\\frac{c}{d}$ = multiplying by $\\frac{d}{c}$.", "How many halves fit in 3? Six: $3 \\div \\frac12 = 6$."],
       lesson: [
         text("$3 \\div \\frac{1}{2}$ asks: **how many halves fit into 3?** There are 6. Dividing by a fraction is the same as multiplying by its **reciprocal** (flip it)."),
@@ -268,6 +276,7 @@ export const fractions: Unit = {
       prerequisites: ["fraction-basics", "division"],
       estimatedMinutes: 6,
       expectedSeconds: 35,
+      calculator: false,
       keyIdeas: ["$w\\frac{n}{d} = \\frac{wd + n}{d}$", "Convert to improper fractions before multiplying or dividing."],
       lesson: [
         text("A **mixed number** like $2\\frac{1}{3}$ means $2 + \\frac{1}{3}$. An **improper fraction** has a numerator at least as big as its denominator, like $\\frac{7}{3}$. They're two ways to write the same number."),

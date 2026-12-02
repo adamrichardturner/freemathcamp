@@ -44,6 +44,7 @@ export const linearUnit: Unit = {
       prerequisites: ["negative-numbers"],
       estimatedMinutes: 5,
       expectedSeconds: 25,
+      calculator: false,
       keyIdeas: ["$(x, y)$: across first, then up/down.", "Four quadrants, numbered anticlockwise."],
       lesson: [
         text("Two perpendicular number lines — the $x$-axis (horizontal) and $y$-axis (vertical) — create a grid where every point has an **address** $(x, y)$."),
@@ -86,6 +87,7 @@ export const linearUnit: Unit = {
       prerequisites: ["coordinate-plane", "fraction-basics", "add-subtract-integers"],
       estimatedMinutes: 9,
       expectedSeconds: 45,
+      calculator: false,
       keyIdeas: ["$m = \\frac{\\text{rise}}{\\text{run}} = \\frac{y_2 - y_1}{x_2 - x_1}$", "Positive slopes rise, negative slopes fall."],
       lesson: [
         text("The **slope** $m$ measures steepness: how much $y$ changes for each step of $1$ in $x$. Drag the points below and watch the slope triangle."),
@@ -122,6 +124,7 @@ export const linearUnit: Unit = {
       prerequisites: ["slope", "literal-equations"],
       estimatedMinutes: 9,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["$m$ is the slope, $b$ is where the line crosses the $y$-axis.", "Rearrange to $y = \\dots$ to read them."],
       lesson: [
         text("Every non-vertical line can be written $y = mx + b$. The **slope** is $m$ and the **$y$-intercept** is $b$ — the line passes through $(0, b)$. Play with the sliders:"),
@@ -179,6 +182,7 @@ export const linearUnit: Unit = {
       prerequisites: ["slope-intercept"],
       estimatedMinutes: 10,
       expectedSeconds: 70,
+      calculator: false,
       keyIdeas: ["Point-slope: $y - y_1 = m(x - x_1)$", "Parallel lines share a slope; perpendicular slopes multiply to $-1$."],
       lesson: [
         rule("Point-slope form", r`y - y_1 = m(x - x_1)`, "Use it whenever you know a slope and one point."),
@@ -228,6 +232,7 @@ export const linearUnit: Unit = {
       prerequisites: ["line-equations", "multi-step-equations"],
       estimatedMinutes: 12,
       expectedSeconds: 90,
+      calculator: false,
       keyIdeas: ["The solution is the intersection point.", "Elimination: add equations to cancel a variable."],
       lesson: [
         text("A **system** is two equations that must both be true. Graphically, the solution is where the lines **intersect**. Adjust the lines below:"),

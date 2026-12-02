@@ -44,6 +44,7 @@ export const decimals: Unit = {
       prerequisites: ["place-value", "fraction-basics"],
       estimatedMinutes: 6,
       expectedSeconds: 25,
+      calculator: false,
       keyIdeas: ["Places right of the point are tenths, hundredths, thousandths…", "$0.5 > 0.45$ — compare place by place."],
       lesson: [
         text("Place value keeps going to the right of the decimal point. Each place is **one tenth** of the place to its left."),
@@ -95,6 +96,7 @@ export const decimals: Unit = {
       prerequisites: ["decimals", "multiplication"],
       estimatedMinutes: 8,
       expectedSeconds: 45,
+      calculator: false,
       keyIdeas: ["Add/subtract: line up the decimal points.", "Multiply: count total decimal places.", "Divide: shift both points until the divisor is whole."],
       lesson: [
         text("For **addition and subtraction**, line up the decimal points so tenths add to tenths."),
@@ -140,6 +142,7 @@ export const decimals: Unit = {
       prerequisites: ["decimals", "equivalent-fractions"],
       estimatedMinutes: 7,
       expectedSeconds: 35,
+      calculator: false,
       keyIdeas: ["Percent means \"per hundred\".", "Decimal → percent: × 100. Fraction → decimal: divide."],
       lesson: [
         text("**Percent** means *per hundred*. So $35\\% = \\frac{35}{100} = 0.35$. Every percent is a fraction with denominator 100."),
@@ -207,6 +210,7 @@ export const decimals: Unit = {
       prerequisites: ["fraction-decimal-percent", "multiply-fractions"],
       estimatedMinutes: 7,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["$p\\%$ of $x$ = $\\frac{p}{100} \\times x$", "Find 10% first, then scale."],
       lesson: [
         text("To find a percent **of** something, convert the percent to a decimal and multiply."),
@@ -252,6 +256,7 @@ export const decimals: Unit = {
       prerequisites: ["percent-of"],
       estimatedMinutes: 8,
       expectedSeconds: 50,
+      calculator: false,
       keyIdeas: ["Increase by $p\\%$: multiply by $1 + \\frac{p}{100}$.", "Percent change = change ÷ original × 100."],
       lesson: [
         text("A 20% increase means the new amount is the original **plus** 20% of it — that's $120\\%$ of the original. So multiply by $1.2$."),

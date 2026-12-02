@@ -21,6 +21,7 @@ export const functionsUnit: Unit = {
       prerequisites: ["coordinate-plane", "evaluating-expressions"],
       estimatedMinutes: 7,
       expectedSeconds: 35,
+      calculator: false,
       keyIdeas: ["Each input has exactly one output.", "Vertical line test: no vertical line hits the graph twice."],
       lesson: [
         text("A **function** is a machine: feed it an input, get **exactly one** output. \"Double it and add 1\" is a function: $3 \\mapsto 7$, $-2 \\mapsto -3$."),
@@ -59,6 +60,7 @@ export const functionsUnit: Unit = {
       prerequisites: ["functions-intro"],
       estimatedMinutes: 6,
       expectedSeconds: 35,
+      calculator: false,
       keyIdeas: ["$f(3)$ means: replace $x$ with $3$.", "$f(x) = 5$ asks which input gives output 5."],
       lesson: [
         text("$f(x)$ is read \"$f$ of $x$\" — it's the output of function $f$ at input $x$. It does **not** mean $f \\times x$."),
@@ -103,6 +105,7 @@ export const functionsUnit: Unit = {
       prerequisites: ["function-notation", "inequalities", "square-roots"],
       estimatedMinutes: 8,
       expectedSeconds: 45,
+      calculator: false,
       keyIdeas: ["Domain: allowed inputs. Range: resulting outputs.", "No dividing by 0; no square roots of negatives."],
       lesson: [
         text("The **domain** is the set of inputs a function accepts. The **range** is the set of outputs it actually produces."),
@@ -147,6 +150,7 @@ export const functionsUnit: Unit = {
       prerequisites: ["function-notation", "interval-notation"],
       estimatedMinutes: 10,
       expectedSeconds: 55,
+      calculator: false,
       keyIdeas: [
         "To evaluate, first find the piece whose condition the input satisfies.",
         "$|x|$ is piecewise: $x$ when $x \\ge 0$, and $-x$ when $x < 0$.",
@@ -211,6 +215,7 @@ export const functionsUnit: Unit = {
       prerequisites: ["function-notation"],
       estimatedMinutes: 8,
       expectedSeconds: 50,
+      calculator: false,
       keyIdeas: ["$f(g(x))$: apply $g$ first, then $f$.", "Usually $f(g(x)) \\neq g(f(x))$."],
       lesson: [
         text("A **composite** function chains machines: the output of $g$ becomes the input of $f$. We write $(f \\circ g)(x) = f(g(x))$."),
@@ -255,6 +260,7 @@ export const functionsUnit: Unit = {
       prerequisites: ["composition", "literal-equations"],
       estimatedMinutes: 9,
       expectedSeconds: 55,
+      calculator: false,
       keyIdeas: ["$f^{-1}$ reverses $f$: if $f(a) = b$ then $f^{-1}(b) = a$.", "Swap $x$ and $y$, then solve for $y$."],
       lesson: [
         text("An **inverse** function runs the machine backwards. If $f$ turns $2$ into $7$, then $f^{-1}$ turns $7$ back into $2$."),
@@ -302,6 +308,7 @@ export const functionsUnit: Unit = {
       prerequisites: ["function-notation", "slope-intercept"],
       estimatedMinutes: 10,
       expectedSeconds: 45,
+      calculator: false,
       keyIdeas: ["$f(x) + k$: up $k$. $f(x - h)$: right $h$.", "$a f(x)$: vertical stretch; $-f(x)$: reflect in the $x$-axis."],
       lesson: [
         text("Knowing one graph lets you draw a whole family. Use the sliders to see how $y = a\\,f(x - h) + k$ moves the parent graph."),
@@ -353,6 +360,7 @@ export const functionsUnit: Unit = {
       prerequisites: ["function-notation", "slope"],
       estimatedMinutes: 9,
       expectedSeconds: 50,
+      calculator: false,
       keyIdeas: [
         "The average rate of change on $[a, b]$ is $\\dfrac{f(b) - f(a)}{b - a}$.",
         "It's the slope of the **secant line** through the two points.",

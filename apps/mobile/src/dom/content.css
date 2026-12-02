@@ -8,6 +8,7 @@
 
 @source "./";
 @source "../../../web/src/components/visuals";
+@source "../../../web/src/components/practice/calculator-badge.tsx";
 @source "../../../web/src/components/ui/slider.tsx";
 @source "../../../web/src/components/ui/button.tsx";
 @source "../../../web/src/components/ui/toggle-group.tsx";

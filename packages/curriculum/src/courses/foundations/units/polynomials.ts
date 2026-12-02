@@ -45,6 +45,7 @@ export const polynomials: Unit = {
       prerequisites: ["like-terms", "exponent-rules"],
       estimatedMinutes: 7,
       expectedSeconds: 45,
+      calculator: false,
       keyIdeas: ["The degree is the highest power.", "Subtracting a polynomial negates **every** term."],
       lesson: [
         text("A **polynomial** is a sum of terms like $ax^n$ with whole-number powers. Its **degree** is the highest power: $4x^3 - x + 7$ has degree 3."),
@@ -83,6 +84,7 @@ export const polynomials: Unit = {
       prerequisites: ["distributive-property", "polynomial-arithmetic"],
       estimatedMinutes: 9,
       expectedSeconds: 50,
+      calculator: false,
       keyIdeas: ["Every term in the first bracket multiplies every term in the second.", "$(a + b)^2 = a^2 + 2ab + b^2$"],
       lesson: [
         text("To multiply two brackets, multiply **every** term by **every** term. A grid (area model) makes sure nothing is missed."),
@@ -125,6 +127,7 @@ export const polynomials: Unit = {
       prerequisites: ["gcf-lcm", "distributive-property"],
       estimatedMinutes: 6,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["Always look for a common factor first.", "Check by expanding back."],
       lesson: [
         text("**Factoring** is distributing in reverse: write an expression as a product. The first move is always to pull out the **greatest common factor** of every term."),
@@ -164,6 +167,7 @@ export const polynomials: Unit = {
       prerequisites: ["multiplying-polynomials", "factoring-gcf"],
       estimatedMinutes: 11,
       expectedSeconds: 60,
+      calculator: false,
       keyIdeas: ["Find two numbers that **multiply to $c$** and **add to $b$**.", "For $a \\neq 1$, split the middle term."],
       lesson: [
         text("Since $(x + p)(x + q) = x^2 + (p + q)x + pq$, factoring $x^2 + bx + c$ means finding $p$ and $q$ with $p + q = b$ and $pq = c$."),
@@ -210,6 +214,7 @@ export const polynomials: Unit = {
       prerequisites: ["factoring-trinomials", "one-step-equations"],
       estimatedMinutes: 9,
       expectedSeconds: 60,
+      calculator: false,
       keyIdeas: ["If $AB = 0$ then $A = 0$ or $B = 0$.", "Get everything on one side = 0 first."],
       lesson: [
         rule("Zero product property", r`AB = 0 \;\Longrightarrow\; A = 0 \;\text{ or }\; B = 0`),
@@ -254,6 +259,7 @@ export const polynomials: Unit = {
       prerequisites: ["solving-quadratics-factoring", "transformations"],
       estimatedMinutes: 12,
       expectedSeconds: 75,
+      calculator: false,
       keyIdeas: ["$x^2 + bx = (x + \\frac b2)^2 - (\\frac b2)^2$", "Vertex form $a(x - h)^2 + k$ has vertex $(h, k)$."],
       lesson: [
         text("Every quadratic is a transformed $y = x^2$. **Vertex form** $y = a(x - h)^2 + k$ shows the turning point $(h, k)$ directly. Explore it:"),
@@ -303,6 +309,7 @@ export const polynomials: Unit = {
       prerequisites: ["completing-the-square", "simplifying-radicals"],
       estimatedMinutes: 12,
       expectedSeconds: 90,
+      calculator: false,
       keyIdeas: ["$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$", "Discriminant $b^2 - 4ac$: >0 two roots, =0 one, <0 none (real)."],
       lesson: [
         text("Completing the square on $ax^2 + bx + c = 0$ in general gives a formula that solves **every** quadratic."),
@@ -340,6 +347,8 @@ export const polynomials: Unit = {
         const [o, i] = simplifyRoot(D);
         return {
           prompt: "Solve using the quadratic formula. Give answers to 2 decimal places, separated by commas.",
+          // A discriminant that isn't a perfect square leaves a root to turn into a decimal.
+          calculator: !Number.isInteger(Math.sqrt(D)),
           tex: `${quadratic(A, B, C)} = 0`,
           answer: { kind: "set", values: D === 0 ? [roots[0]!] : roots, tolerance: 0.006 },
           inputHint: "e.g. 0.85, -2.35",
@@ -376,6 +385,7 @@ export const polynomials: Unit = {
       prerequisites: ["simplifying-radicals", "multiplying-polynomials"],
       estimatedMinutes: 10,
       expectedSeconds: 60,
+      calculator: false,
       keyIdeas: [
         "Multiplying top and bottom by the same thing doesn't change a fraction's value.",
         "$\\dfrac{k}{\\sqrt n} = \\dfrac{k\\sqrt n}{n}$",
@@ -452,6 +462,7 @@ export const polynomials: Unit = {
       prerequisites: ["factoring-trinomials", "function-notation"],
       estimatedMinutes: 12,
       expectedSeconds: 70,
+      calculator: false,
       keyIdeas: [
         "Remainder theorem: dividing $p(x)$ by $(x - a)$ leaves the remainder $p(a)$.",
         "Factor theorem: $(x - a)$ is a factor exactly when $p(a) = 0$.",
@@ -530,6 +541,7 @@ export const polynomials: Unit = {
       prerequisites: ["factoring-trinomials", "equivalent-fractions"],
       estimatedMinutes: 10,
       expectedSeconds: 60,
+      calculator: false,
       keyIdeas: ["Factor top and bottom, then cancel common **factors**.", "Never cancel terms that are added."],
       lesson: [
         text("A **rational expression** is a fraction of polynomials. Simplify exactly like numerical fractions: factor, then cancel common factors."),
@@ -562,6 +574,7 @@ export const polynomials: Unit = {
       prerequisites: ["rational-expressions", "add-subtract-fractions"],
       estimatedMinutes: 12,
       expectedSeconds: 75,
+      calculator: false,
       keyIdeas: [
         "Multiply: factor everything, cancel common factors, multiply what's left.",
         "Divide: flip the second fraction and multiply.",
@@ -639,6 +652,7 @@ export const polynomials: Unit = {
       prerequisites: ["rational-operations", "transformations"],
       estimatedMinutes: 12,
       expectedSeconds: 60,
+      calculator: false,
       keyIdeas: [
         "Cancel common factors first: each one leaves a **hole**.",
         "Zeros of what's left in the denominator are **vertical asymptotes**.",

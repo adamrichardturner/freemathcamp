@@ -30,6 +30,7 @@ export const algebra: Unit = {
       prerequisites: ["order-of-operations"],
       estimatedMinutes: 6,
       expectedSeconds: 35,
+      calculator: false,
       keyIdeas: ["A variable is a placeholder for a number.", "$3x$ means $3 \\times x$."],
       lesson: [
         text("A **variable** is a letter standing in for a number we don't know yet, or one that can change. An **expression** combines numbers and variables with operations, like $3x + 5$."),
@@ -71,6 +72,7 @@ export const algebra: Unit = {
       prerequisites: ["expressions", "multiply-divide-integers"],
       estimatedMinutes: 6,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["Replace each variable with its value, in brackets.", "Then follow the order of operations."],
       lesson: [
         text("To **evaluate** an expression, substitute each variable's value and calculate. Always wrap substituted values in brackets — it prevents sign mistakes."),
@@ -110,6 +112,7 @@ export const algebra: Unit = {
       prerequisites: ["evaluating-expressions", "add-subtract-integers"],
       estimatedMinutes: 7,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["Like terms have identical variable parts.", "Add their coefficients; keep the variable part."],
       lesson: [
         text("**Like terms** have exactly the same variable part: $3x$ and $-5x$ are like terms; $3x$ and $3x^2$ are not. Combine like terms by adding their **coefficients**."),
@@ -156,6 +159,7 @@ export const algebra: Unit = {
       prerequisites: ["like-terms", "multiply-divide-integers"],
       estimatedMinutes: 7,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["Multiply the outside term by **every** term inside.", "A minus outside flips every sign inside."],
       lesson: [
         rule("Distributive property", r`a(b + c) = ab + ac`),
@@ -199,6 +203,7 @@ export const algebra: Unit = {
       prerequisites: ["expressions"],
       estimatedMinutes: 6,
       expectedSeconds: 25,
+      calculator: false,
       keyIdeas: ["An equation is a balance.", "Do the inverse operation to both sides."],
       lesson: [
         text("An equation says two things are **equal** — like a balanced scale. Whatever you do to one side, do to the other, and it stays balanced."),
@@ -238,6 +243,7 @@ export const algebra: Unit = {
       prerequisites: ["one-step-equations", "add-subtract-integers"],
       estimatedMinutes: 7,
       expectedSeconds: 40,
+      calculator: false,
       keyIdeas: ["Undo operations in reverse order.", "Add/subtract first, then multiply/divide."],
       lesson: [
         text("To build $3x - 4$, you multiply by 3 then subtract 4. To **unbuild** it, reverse the steps: add 4, then divide by 3."),
@@ -282,6 +288,7 @@ export const algebra: Unit = {
       prerequisites: ["two-step-equations", "distributive-property"],
       estimatedMinutes: 10,
       expectedSeconds: 70,
+      calculator: false,
       keyIdeas: ["Expand brackets, collect $x$ terms on one side, constants on the other.", "Some equations have no solution or infinitely many."],
       lesson: [
         text("Strategy: **simplify each side**, then **gather** all $x$ terms on one side and numbers on the other, then **divide**."),
@@ -328,6 +335,7 @@ export const algebra: Unit = {
       prerequisites: ["two-step-equations", "negative-numbers"],
       estimatedMinutes: 9,
       expectedSeconds: 50,
+      calculator: false,
       keyIdeas: ["Solve like an equation…", "…but **flip the sign** when multiplying or dividing by a negative."],
       lesson: [
         text("An inequality describes a **range** of values. $x > 2$ means every number greater than 2. On a number line an open circle means the endpoint is excluded; a filled circle means it's included."),
@@ -368,6 +376,7 @@ export const algebra: Unit = {
       prerequisites: ["inequalities"],
       estimatedMinutes: 9,
       expectedSeconds: 50,
+      calculator: false,
       keyIdeas: [
         "A square bracket includes its endpoint; a round bracket excludes it.",
         "$\\infty$ always takes a round bracket: it's a direction, not a number.",
@@ -467,6 +476,7 @@ export const algebra: Unit = {
       prerequisites: ["absolute-value", "interval-notation"],
       estimatedMinutes: 10,
       expectedSeconds: 60,
+      calculator: false,
       keyIdeas: [
         "$|x - a|$ is the distance from $x$ to $a$.",
         "$|x - a| = d$ has two solutions, $a - d$ and $a + d$ (none if $d < 0$).",
@@ -551,6 +561,7 @@ export const algebra: Unit = {
       prerequisites: ["multi-step-equations"],
       estimatedMinutes: 8,
       expectedSeconds: 55,
+      calculator: false,
       keyIdeas: ["Treat the other letters as numbers.", "Use the same inverse operations."],
       lesson: [
         text("Formulas like $A = lw$ or $v = u + at$ can be rearranged to make any letter the **subject**. Treat every other letter as if it were a number."),
