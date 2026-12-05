@@ -1,5 +1,11 @@
 # @fmc/api
 
+## 0.3.0
+
+### Minor Changes
+
+- [#50](https://github.com/adamrichardturner/freemathcamp/pull/50) [`a0b7f24`](https://github.com/adamrichardturner/freemathcamp/commit/a0b7f24fc7d73cdb6125ac4e4c79eff6f8dc908f) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Links from emails and notifications now open the right screen when the iOS app starts from closed, instead of landing on Learn (or closing the app), and the app sends anonymous crash reports so problems like this can be found and fixed. Every email has its own illustration and shows more: your progress through the course, the last seven days, each unit, your league and shortcuts that open the app when it's installed or the website when it isn't.
+
 ## 0.2.1
 
 ### Patch Changes
