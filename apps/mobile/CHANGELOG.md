@@ -1,5 +1,11 @@
 # @fmc/mobile
 
+## 1.4.1
+
+### Patch Changes
+
+- [#51](https://github.com/adamrichardturner/freemathcamp/pull/51) [`5c978b7`](https://github.com/adamrichardturner/freemathcamp/commit/5c978b7a64f38afccf2541659bfd4d916a09d304) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Opening the app without a connection no longer looks like being signed out: it shows a "No internet connection" screen and carries on by itself once you're back online. Screens that can't load say when the connection is the reason, with a way to try again.
+
 ## 1.4.0
 
 ### Minor Changes
