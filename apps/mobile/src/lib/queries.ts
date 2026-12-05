@@ -3,6 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteD
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef } from "react";
 import {
+  ApiError,
   api,
   session,
   type AccountSettings,
@@ -64,6 +65,18 @@ export const useSession = () => {
   const user = me.data ?? null;
   // Learner data (progress, practice) is only available once the email is confirmed.
   return { user, ready: !me.isPending, verified: !!user?.emailVerified };
+};
+
+/**
+ * For the root layout: a session is stored on this phone, but the API couldn't
+ * be asked whose it is (no connection, or our servers are down). That is not
+ * the same as being signed out, so the app must not show the welcome screen.
+ * A session the API refuses (401) is cleared by the unauthorized handler instead.
+ */
+export const useSessionUnknown = () => {
+  const me = useMe();
+  const failed = me.isError && me.data === undefined && !(me.error instanceof ApiError && me.error.status === 401);
+  return { failed, known: me.isSuccess, checking: me.isFetching, retry: () => void me.refetch() };
 };
 
 /** Which lessons the learner can open: in order in Path mode, all of them in Audit mode. */

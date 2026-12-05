@@ -3,8 +3,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ConnectionError } from "@/components/connection";
 import { Button, IconChip, Text } from "@/components/ui";
-import { api, errorMessage, type SignedIn } from "@/lib/api";
+import { api, errorMessage, unanswered, type SignedIn } from "@/lib/api";
 import { widths } from "@/lib/layout";
 import { useCompleteSignIn, useSession } from "@/lib/queries";
 import { useTheme } from "@/lib/theme";
@@ -35,11 +36,15 @@ export default function VerifyEmail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
+  // A link that never reached us is still good: it can be tried again once there's a connection.
+  const offline = !!token && unanswered(verify.error);
   const failed = !token || verify.isError;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
       <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 20, width: "100%", maxWidth: widths.form + 48, alignSelf: "center" }}>
-        {failed ? (
+        {offline ? (
+          <ConnectionError onRetry={() => verify.mutate()} />
+        ) : failed ? (
           <>
             <IconChip name="envelope.badge.fill" size={56} />
             <View style={{ gap: 8 }}>

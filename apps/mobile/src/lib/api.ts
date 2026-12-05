@@ -1,6 +1,7 @@
 import * as Application from "expo-application";
 import * as Device from "expo-device";
 import * as SecureStore from "expo-secure-store";
+import { isOnline, reportReached } from "./network";
 
 /**
  * Typed client for the FreeMathCamp API. The web app reaches it through its
@@ -75,8 +76,10 @@ async function request<T>(path: string, init?: { method?: string; json?: unknown
       body: init?.json !== undefined ? JSON.stringify(init.json) : undefined,
     });
   } catch {
-    throw new ApiError(0, "Offline", "Can't reach FreeMathCamp. Check your connection and try again.");
+    reportReached(false);
+    throw new ApiError(0, "Offline", isOnline() ? "Can't reach FreeMathCamp. Check your connection and try again." : "No internet connection. Check your Wi-Fi or mobile data and try again.");
   }
+  reportReached(true);
   const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const e = body?.error ?? {};
@@ -101,3 +104,6 @@ export interface SignedIn {
 }
 
 export const errorMessage = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
+
+/** The request never got an answer: no connection, or the API couldn't be reached. */
+export const unanswered = (e: unknown) => e instanceof ApiError && e.status === 0;

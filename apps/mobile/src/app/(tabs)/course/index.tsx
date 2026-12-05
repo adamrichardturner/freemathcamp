@@ -21,7 +21,7 @@ export default function CourseMap() {
   const { c } = useTheme();
   const { fit, medium } = useLayout();
   const { user } = useSession();
-  const { data: progress, isFetched, refetch } = useCourseProgress();
+  const { data: progress, isFetched, isError, refetch } = useCourseProgress();
   const refreshControl = usePullToRefresh(refetch);
   useRefreshOnFocus(keys.progress);
   const { open, isLocked, lockedBy, mode, known } = useOpenLesson();
@@ -39,7 +39,7 @@ export default function CourseMap() {
   return (
     <Screen title="Foundations" refreshControl={refreshControl}>
       {/* The mastery ring, statuses and locks all depend on progress; they land together. */}
-      <Reveal ready={isFetched && known} gap={20} skeleton={<CourseSkeleton />}>
+      <Reveal ready={isFetched && known} error={isError} onRetry={() => void refetch()} gap={20} skeleton={<CourseSkeleton />}>
         <View style={{ borderRadius: radius["3xl"], borderCurve: "continuous", overflow: "hidden", borderWidth: 1, borderColor: c.border }}>
           <LinearGradient colors={[alpha(c.primary, 0.16), c.card, alpha(c.chart2, 0.1)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 20, gap: 8 }}>
             <Text variant="label" tone="primary">
