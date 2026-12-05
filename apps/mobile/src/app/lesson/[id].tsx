@@ -56,14 +56,19 @@ export default function LessonScreen() {
   const { c } = useTheme();
   const { medium, fit } = useLayout();
   const qc = useQueryClient();
-  const { data: detail, isFetched: detailFetched } = useExerciseDetail(id);
-  const { data: courseProgress } = useCourseProgress();
+  const { data: detail, isFetched: detailFetched, isError: detailFailed, refetch: refetchDetail } = useExerciseDetail(id);
+  const { data: courseProgress, isError: progressFailed, refetch: refetchProgress } = useCourseProgress();
   const { isLocked, known, lockedBy, mode: courseMode, open } = useOpenLesson();
   const locked = isLocked(id);
 
   // The page is revealed in one go once the learner's progress has arrived and every web
   // view in it (summary, lesson, key ideas) has laid out, so nothing pops in or pushes the page down.
   const dataReady = known && detailFetched;
+  // Without the learner's progress the page can't say what's open to them; the lesson itself needs no connection.
+  const retryLoad = () => {
+    void refetchProgress();
+    void refetchDetail();
+  };
 
   const practise = (m: PracticeMode) => router.push({ pathname: "/practice/[id]", params: { id, mode: m } });
 
@@ -135,7 +140,7 @@ export default function LessonScreen() {
           <Text variant="display">{exercise.title}</Text>
         </Animated.View>
 
-        <Reveal ready={dataReady} gap={20} skeleton={<LessonSkeleton />}>
+        <Reveal ready={dataReady} error={progressFailed || detailFailed} onRetry={retryLoad} errorStyle={{ paddingHorizontal: 16 }} gap={20} skeleton={<LessonSkeleton />}>
           <View style={{ paddingHorizontal: 16, gap: 8 }}>
             <Rich md={exercise.summary} size="lg" muted />
             <View

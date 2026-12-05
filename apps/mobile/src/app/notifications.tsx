@@ -3,6 +3,7 @@ import { useHeaderHeight } from "expo-router/react-navigation";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { ChipTabs } from "@/components/chip-tabs";
+import { ConnectionError } from "@/components/connection";
 import { Empty, Icon, IconChip, Text, type SymbolName } from "@/components/ui";
 import type { AppNotification, NotificationFilter } from "@/lib/api";
 import { relative } from "@/lib/format";
@@ -89,6 +90,8 @@ export default function Notifications() {
         ListEmptyComponent={
           list.isLoading ? (
             <ActivityIndicator style={{ marginTop: 40 }} />
+          ) : list.isError ? (
+            <ConnectionError onRetry={() => void list.refetch()} />
           ) : (
             <Empty icon="bell.slash" title={filter === "kept" ? "Nothing kept" : filter === "unread" ? "All caught up" : "No notifications yet"} text="Milestones, reminders and account notices show up here." />
           )

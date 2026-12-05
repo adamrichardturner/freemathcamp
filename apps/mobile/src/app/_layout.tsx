@@ -6,15 +6,18 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Appearance, LogBox, Pressable, Text, View, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { ConnectionScreen } from "@/components/connection";
 import { Toaster } from "@/components/toaster";
 import { markInput, useActivityTracker, useTimezoneSync } from "@/lib/activity";
 import { ApiError, api, session, setUnauthorizedHandler, type User } from "@/lib/api";
 import { loadAppearance } from "@/lib/appearance";
 import { breadcrumbs, reportError, startCrashReporting } from "@/lib/crash-reports";
 import { appHref, pendingLink } from "@/lib/links";
-import { keys, switchUser, useApplyUser, useNotificationCounts, useSession } from "@/lib/queries";
+import { isOnline, useConnection } from "@/lib/network";
+import { keys, switchUser, useApplyUser, useNotificationCounts, useSession, useSessionUnknown } from "@/lib/queries";
 import { pushData, registerPush, setBadge, watchPushToken } from "@/lib/push";
 import { fonts, useTheme } from "@/lib/theme";
+import { toast } from "@/lib/toast";
 import { tour, useTourShowing } from "@/lib/tour";
 
 // First, so a crash anywhere after this, rendering included, is reported (see lib/crash-reports).
@@ -35,8 +38,14 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      retry: (count, e) => !(e instanceof ApiError && e.status >= 400 && e.status < 500) && count < 2,
+      // Requests always go out, and what failed is fetched again when the connection returns.
+      // What iOS says about the connection (lib/network) only saves pointless retries.
+      networkMode: "always",
+      refetchOnReconnect: true,
+      retry: (count, e) => !(e instanceof ApiError && e.status >= 400 && e.status < 500) && isOnline() && count < 2,
     },
+    // Offline, a save fails and says so there and then, rather than waiting unseen for a connection.
+    mutations: { networkMode: "always" },
   },
 });
 
@@ -89,6 +98,40 @@ function App() {
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
+
+  /*
+   * With a session stored but no answer from the API, we can't tell who is
+   * signed in: say so (ConnectionScreen) over the signed-out screens, which
+   * would look like being signed out. It stays up while a retry is in flight,
+   * when the query is briefly "loading" again, and for a moment after the
+   * account loads, while the learner's screens replace the signed-out ones beneath it.
+   */
+  const account = useSessionUnknown();
+  const [unknown, setUnknown] = useState(false);
+  if (account.failed && !unknown) setUnknown(true);
+  useEffect(() => {
+    if (!unknown || !account.known) return;
+    const timer = setTimeout(() => setUnknown(false), 600);
+    return () => clearTimeout(timer);
+  }, [unknown, account.known]);
+
+  // Losing the connection mid-session, and getting it back, is said once in passing.
+  const connection = useConnection();
+  const toldOffline = useRef(false);
+  useEffect(() => {
+    if (connection === "offline") {
+      // Moving between Wi-Fi and mobile data drops the connection for a moment: wait that out.
+      const timer = setTimeout(() => {
+        toldOffline.current = true;
+        if (!unknown) toast.info("No internet connection.", "offline");
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+    if (connection === "online" && toldOffline.current) {
+      toldOffline.current = false;
+      toast.success("You're back online.");
+    }
+  }, [connection, unknown]);
 
   // An expired or revoked session sends the app back to sign-in.
   useEffect(() => {
@@ -207,6 +250,7 @@ function App() {
           <Stack.Screen name="onboarding" options={{ presentation: "fullScreenModal", headerShown: false }} />
         </Stack.Protected>
       </Stack>
+      {unknown && <ConnectionScreen onRetry={account.retry} retrying={account.checking || account.known} />}
       <Toaster />
     </ThemeProvider>
     </View>

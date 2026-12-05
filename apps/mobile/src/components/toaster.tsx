@@ -15,8 +15,8 @@ export function Toaster() {
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", top: insets.top + 6, left: 16, right: 16, gap: 8, alignItems: "center" }}>
       {items.map((t) => {
-        const tone = t.kind === "error" ? c.danger : t.kind === "success" ? c.success : c.primary;
-        const icon = t.icon === "up" ? "chart.line.uptrend.xyaxis" : t.icon === "down" ? "chart.line.downtrend.xyaxis" : t.kind === "error" ? "exclamationmark.circle.fill" : t.kind === "success" ? "checkmark.circle.fill" : "info.circle.fill";
+        const tone = t.icon === "offline" ? c.warning : t.kind === "error" ? c.danger : t.kind === "success" ? c.success : c.primary;
+        const icon = t.icon === "offline" ? "wifi.slash" : t.icon === "up" ? "chart.line.uptrend.xyaxis" : t.icon === "down" ? "chart.line.downtrend.xyaxis" : t.kind === "error" ? "exclamationmark.circle.fill" : t.kind === "success" ? "checkmark.circle.fill" : "info.circle.fill";
         return (
           <Animated.View key={t.id} entering={FadeInUp.springify().damping(18)} exiting={FadeOutUp} layout={LinearTransition}>
             <Pressable

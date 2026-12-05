@@ -7,7 +7,7 @@ export interface ToastItem {
   id: number;
   kind: ToastKind;
   message: string;
-  icon?: "up" | "down";
+  icon?: "up" | "down" | "offline";
 }
 
 let items: ToastItem[] = [];
