@@ -4,6 +4,7 @@ import {
   AccountRepository,
   AdminRepository,
   AnalyticsRepository,
+  CrashReportRepository,
   LeagueRepository,
   type LeagueMembership,
   EmailTokenRepository,
@@ -1228,7 +1229,60 @@ export const VisitRepositoryLive = repo(VisitRepository, (run) => ({
     ),
 }));
 
+export const CrashReportRepositoryLive = repo(CrashReportRepository, (run) => ({
+  record: (r) =>
+    run((db) =>
+      db
+        .insertInto("crash_reports")
+        .values({
+          install_id: r.installId,
+          kind: r.kind,
+          message: r.message,
+          stack: r.stack,
+          platform: r.platform,
+          app_version: r.appVersion,
+          build: r.build,
+          os_version: r.osVersion,
+          device: r.device,
+          route: r.route,
+          link: r.link,
+          details: r.details === null ? null : JSON.stringify(r.details),
+          occurred_at: r.occurredAt,
+        })
+        .execute(),
+    ).pipe(Effect.asVoid),
+  recent: (limit, kind) =>
+    run((db) => {
+      let q = db
+        .selectFrom("crash_reports")
+        .select([
+          "id",
+          "install_id as installId",
+          "kind",
+          "message",
+          "stack",
+          "platform",
+          "app_version as appVersion",
+          "build",
+          "os_version as osVersion",
+          "device",
+          "route",
+          "link",
+          "details",
+          "occurred_at as occurredAt",
+          "received_at as receivedAt",
+        ])
+        .orderBy("received_at", "desc")
+        .limit(limit);
+      if (kind) q = q.where("kind", "=", kind);
+      return q.execute() as Promise<import("../../application/ports").CrashReportRow[]>;
+    }),
+  prune: (days) =>
+    run((db) => db.deleteFrom("crash_reports").where("received_at", "<", sql<Date>`now() - make_interval(days => ${days})`).execute()).pipe(Effect.asVoid),
+}));
+
 export const RepositoriesLive = Layer.mergeAll(
+  CrashReportRepositoryLive,
   VisitRepositoryLive,
   AdminRepositoryLive,
   LeagueRepositoryLive,

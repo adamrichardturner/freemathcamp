@@ -248,6 +248,40 @@ export interface VisitRepositoryShape {
 }
 export class VisitRepository extends Context.Tag("VisitRepository")<VisitRepository, VisitRepositoryShape>() {}
 
+/* ---- Crash reports from the iOS app ---- */
+
+export type CrashKind = "js_fatal" | "js_error" | "render" | "native_crash" | "hang";
+
+export interface NewCrashReport {
+  installId: string | null;
+  kind: CrashKind;
+  message: string;
+  stack: string | null;
+  platform: string;
+  appVersion: string | null;
+  build: string | null;
+  osVersion: string | null;
+  device: string | null;
+  route: string | null;
+  link: string | null;
+  details: Record<string, unknown> | null;
+  occurredAt: Date;
+}
+
+export interface CrashReportRow extends NewCrashReport {
+  id: string;
+  receivedAt: Date;
+}
+
+export interface CrashReportRepositoryShape {
+  record(report: NewCrashReport): Db<void>;
+  /** Newest first, optionally only one kind. */
+  recent(limit: number, kind?: CrashKind): Db<CrashReportRow[]>;
+  /** Drops reports older than `days`. */
+  prune(days: number): Db<void>;
+}
+export class CrashReportRepository extends Context.Tag("CrashReportRepository")<CrashReportRepository, CrashReportRepositoryShape>() {}
+
 /* ---- Leagues ---- */
 
 export interface LeagueMembership {

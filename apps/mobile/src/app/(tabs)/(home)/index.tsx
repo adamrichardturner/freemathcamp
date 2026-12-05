@@ -15,10 +15,8 @@ import { greeting, minutes, shortMinutes } from "@/lib/format";
 import { plain } from "@/lib/plain";
 import { keys, useCourseProgress, useDashboard, useNotificationCounts, useRefreshOnFocus, useSession } from "@/lib/queries";
 import { alpha, radius, toneColor, useTheme, type Tone } from "@/lib/theme";
+import { tour } from "@/lib/tour";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
-
-/** Accounts the welcome tour has been opened for since launch. */
-const toured = new Set<string>();
 
 /** The web's dashboard (/learn): greeting, streak, stats, today's plan, queues, league and progress. */
 export default function Home() {
@@ -38,8 +36,8 @@ export default function Home() {
   const userId = user?.id;
   const needsTour = !!user && !user.onboarded;
   useEffect(() => {
-    if (!userId || !needsTour || toured.has(userId)) return;
-    toured.add(userId);
+    if (!userId || !needsTour || !tour.due({ id: userId, onboarded: false })) return;
+    tour.opening(userId);
     router.push("/onboarding");
   }, [userId, needsTour]);
 

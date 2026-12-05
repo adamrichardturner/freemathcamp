@@ -4,6 +4,7 @@ import { createApp } from "./http/app";
 import { makeRuntime, type AppServices } from "./http/runtime";
 import { hostname } from "node:os";
 import { deliverPendingEmail, deliverPendingPush, pruneNotifications, runReminders, withLease } from "./application/jobs";
+import { pruneCrashReports } from "./application/crash-reports";
 import { settleFinishedWeeks } from "./application/leagues";
 import { PasswordResetTokenRepository, SessionRepository } from "./application/ports";
 import { createMigrator } from "./infrastructure/db/database";
@@ -49,6 +50,8 @@ const main = Effect.gen(function* () {
     every(3_600_000, Effect.flatMap(SessionRepository, (s) => s.deleteExpired())),
     every(3_600_000, Effect.flatMap(PasswordResetTokenRepository, (t) => t.deleteExpired())),
     every(3_600_000, withLease("prune-notifications", holder, 10 * 60_000, pruneNotifications)),
+    // Daily: crash reports older than 90 days.
+    every(86_400_000, withLease("prune-crash-reports", holder, 10 * 60_000, pruneCrashReports)),
     ...(config.jobsEnabled
       ? [
           // Push outbox: near-real-time delivery; row locking makes this safe on several instances.

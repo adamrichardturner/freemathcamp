@@ -14,6 +14,7 @@ import { useLayout } from "@/lib/layout";
 import { pushPermission, registerPush } from "@/lib/push";
 import { useApplyUser, useLeagueOptIn, useSession } from "@/lib/queries";
 import { alpha, radius, useTheme } from "@/lib/theme";
+import { tour } from "@/lib/tour";
 
 /**
  * The welcome tour: one idea per page, each under (or, on an iPad held
@@ -116,6 +117,12 @@ export default function Onboarding() {
     pager.current?.scrollTo({ x: step * page, animated: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
+
+  // While the tour is up, the root layout holds back links and tapped notifications (see lib/tour).
+  useEffect(() => {
+    tour.shown();
+    return () => tour.closed();
+  }, []);
 
   const finish = useMutation({
     mutationFn: async (ask: boolean) => {

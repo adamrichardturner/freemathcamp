@@ -6,6 +6,7 @@ import { inReminderWindow, localClock, isValidTimeZone, planReminder } from "../
 import { notificationEmail } from "../infrastructure/email/templates";
 import type { Notification } from "../infrastructure/db/schema";
 import { streaks } from "./analytics";
+import { emailProgress } from "./email-progress";
 import { learnerQueues } from "./learning";
 import { channelsFor, notify } from "./notifications";
 import {
@@ -85,6 +86,7 @@ export const deliverPendingEmail = Effect.gen(function* () {
       const stale = Date.now() - n.created_at.getTime() > (optional ? 12 : 48) * 3_600_000;
       if (!user || stale || (optional && (n.read_at || n.dismissed_at || !channelsFor(user, n.kind as NotificationKind)?.email))) return yield* repo.finishEmail(n.id, "skipped");
       const unsubscribe = optional ? `${webOrigin}/unsubscribe?token=${user.email_unsubscribe_token}` : undefined;
+      const progress = yield* emailProgress(user);
       const email = notificationEmail({
         name: user.display_name,
         kind: n.kind,
@@ -100,6 +102,7 @@ export const deliverPendingEmail = Effect.gen(function* () {
         oneClickUnsubscribe: optional ? `${webOrigin}/api/email/unsubscribe?token=${user.email_unsubscribe_token}` : undefined,
         settings: `${webOrigin}/settings#notifications`,
         origin: webOrigin,
+        progress,
       });
       yield* sender.send({ to: user.email, ...email }).pipe(
         Effect.flatMap(() => repo.finishEmail(n.id, "sent")),

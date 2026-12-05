@@ -241,6 +241,25 @@ export interface SiteVisitsTable {
   active_ms: Generated<number>;
 }
 
+/** A crash or error report from the iOS app; see migration 0016. */
+export interface CrashReportsTable {
+  id: Generated<string>;
+  install_id: string | null;
+  kind: string;
+  message: string;
+  stack: string | null;
+  platform: string;
+  app_version: string | null;
+  build: string | null;
+  os_version: string | null;
+  device: string | null;
+  route: string | null;
+  link: string | null;
+  details: unknown;
+  occurred_at: Date;
+  received_at: Generated<Date>;
+}
+
 export interface DB {
   users: UsersTable;
   oauth_accounts: OAuthAccountsTable;
@@ -258,6 +277,7 @@ export interface DB {
   league_cohorts: LeagueCohortsTable;
   league_members: LeagueMembersTable;
   site_visits: SiteVisitsTable;
+  crash_reports: CrashReportsTable;
 }
 
 export type User = Selectable<UsersTable>;

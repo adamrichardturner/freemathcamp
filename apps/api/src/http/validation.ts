@@ -135,6 +135,31 @@ export const AdminUsersQuery = Schema.Struct({
   platform: Schema.optionalWith(Schema.Literal("all", "web", "ios", "unknown"), { default: () => "all" as const }),
 });
 export const AdminUserParams = Schema.Struct({ id: Schema.UUID });
+
+const CRASH_KINDS = ["js_fatal", "js_error", "render", "native_crash", "hang"] as const;
+/** Free text from the app, cut to length rather than refused: a long stack is still worth keeping. */
+const clipped = (max: number) => Schema.String.pipe(Schema.transform(Schema.String, { strict: true, decode: (s) => s.slice(0, max), encode: (s) => s }));
+const optionalText = (max: number) => Schema.optional(Schema.NullOr(clipped(max)));
+/** A crash or error report from the iOS app (POST /api/crash-reports). The whole body is capped at 20 kB by the JSON parser. */
+export const CrashReportBody = Schema.Struct({
+  installId: Schema.optional(Schema.NullOr(Schema.UUID)),
+  kind: Schema.Literal(...CRASH_KINDS),
+  message: clipped(1_000),
+  stack: optionalText(8_000),
+  platform: Schema.optionalWith(Schema.Literal("ios"), { default: () => "ios" as const }),
+  appVersion: optionalText(20),
+  build: optionalText(20),
+  osVersion: optionalText(40),
+  device: optionalText(80),
+  route: optionalText(300),
+  link: optionalText(500),
+  details: Schema.optional(Schema.NullOr(Schema.Record({ key: Schema.String, value: Schema.Unknown }))),
+  occurredAt: Schema.optional(Schema.Date),
+});
+export const CrashReportsQuery = Schema.Struct({
+  kind: Schema.optional(Schema.Literal(...CRASH_KINDS)),
+  limit: Schema.optionalWith(Schema.NumberFromString.pipe(Schema.int(), Schema.between(1, 200)), { default: () => 50 }),
+});
 export const AdminUserCourseParams = Schema.Struct({ id: Schema.UUID, courseId: Slug });
 /** Without a password, a temporary one is generated. */
 export const AdminPasswordBody = Schema.Struct({ password: Schema.optional(Password) });

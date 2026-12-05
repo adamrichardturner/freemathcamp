@@ -1,20 +1,24 @@
 import { QueryClient, QueryClientProvider, focusManager, useQueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, type Href } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, usePathname, type ErrorBoundaryProps, type Href } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect } from "react";
-import { AppState, Appearance, LogBox, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, Appearance, LogBox, Pressable, Text, View, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Toaster } from "@/components/toaster";
 import { markInput, useActivityTracker, useTimezoneSync } from "@/lib/activity";
 import { ApiError, api, session, setUnauthorizedHandler, type User } from "@/lib/api";
 import { loadAppearance } from "@/lib/appearance";
+import { breadcrumbs, reportError, startCrashReporting } from "@/lib/crash-reports";
 import { appHref, pendingLink } from "@/lib/links";
 import { keys, switchUser, useApplyUser, useNotificationCounts, useSession } from "@/lib/queries";
 import { pushData, registerPush, setBadge, watchPushToken } from "@/lib/push";
 import { fonts, useTheme } from "@/lib/theme";
+import { tour, useTourShowing } from "@/lib/tour";
 
+// First, so a crash anywhere after this, rendering included, is reported (see lib/crash-reports).
+startCrashReporting();
 void SplashScreen.preventAutoHideAsync();
 // Expo's DOM wrapper sends props on its first render, before the native web view
 // has registered, then again once the page is ready; the first send's failure is harmless.
@@ -23,6 +27,9 @@ void loadAppearance().then((scheme) => scheme && Appearance.setColorScheme(schem
 
 // Signed out, the welcome screen sits under the sign-in and sign-up sheets.
 export const unstable_settings = { anchor: "welcome" };
+
+/** Screens shown before the learner's own: signed out, or still setting the account up. */
+const BEFORE_HOME = new Set(["/welcome", "/sign-in", "/sign-up", "/forgot-password", "/setup", "/onboarding"]);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,6 +42,32 @@ const queryClient = new QueryClient({
 
 // React Query refetches when the app returns to the foreground, as the web does on window focus.
 AppState.addEventListener("change", (s) => focusManager.setFocused(s === "active"));
+
+/**
+ * Shown instead of closing the app when a screen throws while rendering: the
+ * error is reported, and the learner can try again or start from the home tab.
+ * Kept free of the app's providers, since one of them may be what failed.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const dark = useColorScheme() === "dark";
+  useEffect(() => reportError("render", error), [error]);
+  const fg = dark ? "#f4f5fb" : "#131726";
+  const button = { paddingVertical: 14, paddingHorizontal: 24, borderRadius: 12, alignItems: "center" } as const;
+  return (
+    <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 16, backgroundColor: dark ? "#0a0b15" : "#fbfcff" }}>
+      <Text style={{ fontSize: 28, fontWeight: "600", color: fg }}>Something went wrong</Text>
+      <Text style={{ fontSize: 16, lineHeight: 23, color: dark ? "#a3a8bb" : "#5d6375" }}>
+        That screen hit a problem and couldn&apos;t open. We&apos;ve been sent the details. Your progress is safe.
+      </Text>
+      <Pressable accessibilityRole="button" onPress={() => void retry()} style={{ ...button, backgroundColor: "#524ce3" }}>
+        <Text style={{ fontSize: 16, fontWeight: "600", color: "#ffffff" }}>Try again</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.replace("/")} style={button}>
+        <Text style={{ fontSize: 16, fontWeight: "600", color: "#524ce3" }}>Go to Learn</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function RootLayout() {
   return (
@@ -73,30 +106,60 @@ function App() {
     return () => sub.remove();
   }, [learner]);
 
-  // Opening a push marks it read and goes where it points.
+  /*
+   * Links and tapped notifications that arrive before the learner's screens are
+   * up wait until they are. At launch the app shows the signed-out screens for a
+   * moment, then swaps them for the learner's once the session is known; a
+   * screen opened during that swap is thrown away by it (and two screens opening
+   * at once is the kind of thing UIKit crashes on). The welcome tour opens over
+   * the home tab the same way, so they wait for that to close too.
+   */
+  const pathname = usePathname();
+  const tourShowing = useTourShowing();
+  const settled = learner && !tour.due(user) && !tourShowing && !BEFORE_HOME.has(pathname);
+  // The swap's own transition gets a moment to finish before the next one starts.
+  const [rested, setRested] = useState(false);
   useEffect(() => {
-    if (!learner) return;
+    if (!settled) return;
+    const timer = setTimeout(() => setRested(true), 300);
+    return () => {
+      clearTimeout(timer);
+      setRested(false);
+    };
+  }, [settled]);
+  const home = settled && rested;
+
+  // Opening a push marks it read and goes where it points.
+  const openedPush = useRef<string | null>(null);
+  useEffect(() => {
+    if (!home) return;
     const open = (r: Notifications.NotificationResponse | null) => {
-      if (!r) return;
+      // The last response stays available for the whole launch: act on each once.
+      if (!r || openedPush.current === r.notification.request.identifier) return;
+      openedPush.current = r.notification.request.identifier;
       const { id, href } = pushData(r);
       if (id) void api.patch(`/me/notifications/${id}`, { read: true }).then(() => qc.invalidateQueries({ queryKey: keys.notifications }));
       router.push(appHref(href));
     };
     open(Notifications.getLastNotificationResponse());
     const sub = Notifications.addNotificationResponseReceivedListener(open);
+    return () => sub.remove();
+  }, [home, qc]);
+  useEffect(() => {
+    if (!learner) return;
     const received = Notifications.addNotificationReceivedListener(() => void qc.invalidateQueries({ queryKey: keys.notifications }));
-    return () => {
-      sub.remove();
-      received.remove();
-    };
+    return () => received.remove();
   }, [learner, qc]);
 
   // A link that opened the app from cold (see +native-intent) goes on top of the home tab.
   useEffect(() => {
-    if (!learner) return;
+    if (!home) return;
     const path = pendingLink.take();
     if (path) router.push(path as Href);
-  }, [learner]);
+  }, [home]);
+
+  // The screen on show, for crash reports.
+  useEffect(() => void breadcrumbs.route(pathname), [pathname]);
 
   useActivityTracker(learner ? user : null);
   const applyUser = useApplyUser();

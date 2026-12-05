@@ -168,6 +168,243 @@ const scenes = {
       <path d="M420 412 C 500 396, 560 392, 600 380" fill="none" stroke="#ffffff" stroke-opacity="0.7" stroke-width="7" stroke-linecap="round" stroke-dasharray="4 20"/>
       ${sparkle(250, 110, 1)}${sparkle(950, 96, 0.8)}${sparkle(1060, 190, 0.6)}`,
   },
+
+  // A phone showing who signed in, with a location pin: a new sign-in.
+  signin: {
+    colors: { from: NAVY, to: "#4a43d6" },
+    art: `
+      <g transform="translate(600 220)" fill="none" stroke="#ffffff">
+        <circle r="168" stroke-opacity="0.2" stroke-width="4" stroke-dasharray="6 16"/><circle r="214" stroke-opacity="0.1" stroke-width="4"/>
+      </g>
+      <g transform="translate(572 226) rotate(-6)" filter="url(#shadow)">
+        <rect x="-92" y="-160" width="184" height="320" rx="34" fill="#ffffff"/>
+        <rect x="-74" y="-132" width="148" height="264" rx="18" fill="#edebff"/>
+        <rect x="-26" y="-150" width="52" height="8" rx="4" fill="#c9c5f7"/>
+        <circle cy="-46" r="34" fill="${INDIGO}"/>
+        <path d="M-52 52 A52 46 0 0 1 52 52 V60 H-52 Z" fill="${INDIGO}"/>
+        <rect x="-50" y="80" width="100" height="12" rx="6" fill="#c9c5f7"/><rect x="-34" y="102" width="68" height="12" rx="6" fill="#dcd9fa"/>
+      </g>
+      <g transform="translate(748 176)" filter="url(#shadow)">
+        <path d="M0 78 C-44 26 -62 2 -62 -26 A62 62 0 0 1 62 -26 C62 2 44 26 0 78Z" fill="${AMBER}"/>
+        <circle cy="-26" r="24" fill="#ffffff"/>
+      </g>
+      ${sparkle(394, 118, 1.1)}${sparkle(838, 330, 0.9)}${sparkle(420, 336, 0.7, MINT, 1)}`,
+  },
+
+  // Two links of a chain joined, with a tick: another way to sign in was connected.
+  linked: {
+    colors: { from: "#2a2a8f", to: "#7a4be0" },
+    art: `
+      <g transform="translate(600 226) rotate(-18)" filter="url(#shadow)" fill="none" stroke-linecap="round">
+        <rect x="-236" y="-70" width="270" height="140" rx="70" stroke="#ffffff" stroke-width="40"/>
+        <rect x="-34" y="-70" width="270" height="140" rx="70" stroke="${AMBER}" stroke-width="40"/>
+        <path d="M-34 0 V-18 A52 52 0 0 1 14 -70" stroke="#ffffff" stroke-width="40"/>
+      </g>
+      <g transform="translate(804 318)" filter="url(#shadow)">
+        <circle r="52" fill="${MINT}"/><circle r="52" fill="none" stroke="#ffffff" stroke-width="8"/>
+        <path d="M-22 2 L-6 18 L24 -16" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      ${sparkle(372, 112, 1.2)}${sparkle(852, 104, 0.9)}${sparkle(330, 330, 0.7, AMBER, 1)}`,
+  },
+
+  // A closed padlock with a tick: the password was changed.
+  password: {
+    colors: { from: NAVY, to: INDIGO },
+    art: `
+      <g transform="translate(600 220)" fill="none" stroke="#ffffff">
+        <circle r="160" stroke-opacity="0.2" stroke-width="4"/><circle r="206" stroke-opacity="0.1" stroke-width="4"/>
+      </g>
+      <g transform="translate(600 240)" filter="url(#shadow)">
+        <path d="M-58 -34 V-80 A58 58 0 0 1 58 -80 V-34" fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round"/>
+        <rect x="-108" y="-38" width="216" height="168" rx="32" fill="#ffffff"/>
+        <g fill="${INDIGO}"><circle cx="-54" cy="46" r="13"/><circle cx="-18" cy="46" r="13"/><circle cx="18" cy="46" r="13"/><circle cx="54" cy="46" r="13"/></g>
+      </g>
+      <g transform="translate(726 330)" filter="url(#shadow)">
+        <circle r="50" fill="${MINT}"/><circle r="50" fill="none" stroke="#ffffff" stroke-width="8"/>
+        <path d="M-21 2 L-6 17 L23 -15" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      ${sparkle(404, 124, 1.2)}${sparkle(826, 116, 0.9)}${sparkle(418, 334, 0.7, AMBER, 1)}`,
+  },
+
+  // A new key on a ring: a password was added to the account.
+  key: {
+    colors: { from: "#2c2a86", to: ROSE },
+    art: `
+      <g transform="translate(520 214)" fill="none" stroke="#ffffff" stroke-opacity="0.9" filter="url(#shadow)">
+        <circle r="74" stroke-width="16"/>
+      </g>
+      <g transform="translate(560 262) rotate(28)" filter="url(#shadow)">
+        <circle r="58" fill="none" stroke="${AMBER}" stroke-width="28"/>
+        <path d="M58 0 H250 M190 0 V46 M236 0 V36" fill="none" stroke="${AMBER}" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g transform="translate(804 132)" filter="url(#shadow)">
+        <circle r="46" fill="#ffffff"/>
+        <path d="M-20 0 H20 M0 -20 V20" stroke="${INDIGO}" stroke-width="12" stroke-linecap="round"/>
+      </g>
+      ${sparkle(372, 110, 1.2)}${sparkle(898, 286, 0.9)}${sparkle(380, 344, 0.7, MINT, 1)}`,
+  },
+
+  // A lifebuoy around a padlock: support reset the password.
+  support: {
+    colors: { from: NAVY, to: "#3a57d6" },
+    art: `
+      <g transform="translate(600 222)" filter="url(#shadow)">
+        <circle r="132" fill="none" stroke="#ffffff" stroke-width="64"/>
+        <g fill="none" stroke="${ROSE}" stroke-width="64">
+          ${[0, 90, 180, 270].map((a) => `<path transform="rotate(${a + 45})" d="M-50.5 -122 A132 132 0 0 1 50.5 -122"/>`).join("")}
+        </g>
+      </g>
+      <g transform="translate(600 232)" filter="url(#shadow)">
+        <path d="M-26 -16 V-36 A26 26 0 0 1 26 -36 V-16" fill="none" stroke="${AMBER}" stroke-width="14" stroke-linecap="round"/>
+        <rect x="-48" y="-20" width="96" height="76" rx="16" fill="${AMBER}"/>
+        <circle cy="12" r="10" fill="${NAVY}"/><rect x="-4" y="14" width="8" height="22" rx="4" fill="${NAVY}"/>
+      </g>
+      ${sparkle(360, 116, 1.2)}${sparkle(846, 108, 0.9)}${sparkle(858, 332, 0.7, MINT, 1)}`,
+  },
+
+  // A laptop still signed in, a phone and a tablet signed out: other devices were signed out.
+  devices: {
+    colors: { from: NAVY, to: "#4a43d6" },
+    art: `
+      <g transform="translate(344 262)" filter="url(#shadow)" opacity="0.6">
+        <rect x="-62" y="-108" width="124" height="216" rx="24" fill="#ffffff"/><rect x="-48" y="-86" width="96" height="172" rx="12" fill="#c9c5f7"/>
+        <path d="M-20 -20 L20 20 M20 -20 L-20 20" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(872 250)" filter="url(#shadow)" opacity="0.6">
+        <rect x="-96" y="-124" width="192" height="248" rx="24" fill="#ffffff"/><rect x="-78" y="-104" width="156" height="208" rx="12" fill="#c9c5f7"/>
+        <path d="M-24 -24 L24 24 M24 -24 L-24 24" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(600 236)" filter="url(#shadow)">
+        <rect x="-168" y="-124" width="336" height="216" rx="20" fill="#ffffff"/>
+        <rect x="-148" y="-104" width="296" height="176" rx="10" fill="#edebff"/>
+        <path d="M-214 92 H214 L196 124 Q192 130 184 130 H-184 Q-192 130 -196 124 Z" fill="#ffffff"/>
+        <rect x="-40" y="100" width="80" height="10" rx="5" fill="#c9c5f7"/>
+        <circle cy="-16" r="50" fill="${MINT}"/>
+        <path d="M-22 -14 L-6 2 L24 -32" fill="none" stroke="#ffffff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      ${sparkle(470, 78, 1)}${sparkle(742, 66, 0.7)}${sparkle(1040, 96, 0.8, AMBER, 1)}`,
+  },
+
+  // A rosette with a star: a whole unit mastered.
+  unit: {
+    colors: { from: "#3f37c9", to: "#b24ad6", glow: "#ffe2a8" },
+    art: `
+      <g transform="translate(600 196)" filter="url(#shadow)">
+        <path d="M-64 60 L-104 232 L-44 196 L-8 250 L20 70 Z" fill="${ROSE}"/>
+        <path d="M64 60 L104 232 L44 196 L8 250 L-20 70 Z" fill="#f07a9c"/>
+        <path d="${Array.from({ length: 24 }, (_, i) => {
+          const a = (i * Math.PI) / 12;
+          const r = i % 2 ? 122 : 138;
+          return `${i ? "L" : "M"}${(Math.sin(a) * r).toFixed(1)} ${(-Math.cos(a) * r).toFixed(1)}`;
+        }).join(" ")} Z" fill="${AMBER}"/>
+        <circle r="98" fill="#ffffff"/>
+        <path d="${Array.from({ length: 10 }, (_, i) => {
+          const a = (i * Math.PI) / 5;
+          const r = i % 2 ? 28 : 66;
+          return `${i ? "L" : "M"}${(Math.sin(a) * r).toFixed(1)} ${(-Math.cos(a) * r).toFixed(1)}`;
+        }).join(" ")} Z" fill="${INDIGO}" stroke="${INDIGO}" stroke-width="10" stroke-linejoin="round"/>
+      </g>
+      ${sparkle(360, 120, 1.4, AMBER, 1)}${sparkle(850, 96, 1.1)}${sparkle(894, 292, 0.8, AMBER, 1)}${sparkle(318, 300, 0.8)}`,
+  },
+
+  // A marked trail up a mountain to the flag on top: a share of the course mastered.
+  summit: {
+    colors: { from: "#3a34b8", to: "#e0668a", glow: "#ffe2a8" },
+    art: `
+      <circle cx="932" cy="112" r="44" fill="${AMBER}"/>
+      <path d="M0 ${H} V360 L170 262 L300 340 L420 280 L520 ${H}Z" fill="#2a2470" fill-opacity="0.55"/>
+      <path d="M1200 ${H} V330 L1050 246 L900 350 L800 ${H}Z" fill="#2a2470" fill-opacity="0.55"/>
+      <g filter="url(#shadow)">
+        <path d="M250 ${H} L600 92 L950 ${H} Z" fill="#ffffff"/>
+        <path d="M600 92 L950 ${H} H700 L640 320 L690 250 L610 190 Z" fill="#e3e0fb"/>
+        <path d="M600 92 L668 172 L630 164 L606 196 L578 160 L540 178 Z" fill="#c9c5f7"/>
+      </g>
+      <path d="M352 420 C 470 404, 560 380, 520 336 S 600 286, 650 262 S 560 208, 598 150" fill="none" stroke="${INDIGO}" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 20"/>
+      ${[
+        [520, 336],
+        [650, 262],
+        [572, 200],
+      ]
+        .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="15" fill="${MINT}" stroke="#ffffff" stroke-width="6"/>`)
+        .join("")}
+      <g transform="translate(600 92)" filter="url(#shadow)">
+        <path d="M0 4 V-74" stroke="${NAVY}" stroke-width="8" stroke-linecap="round"/>
+        <path d="M4 -74 L78 -52 L4 -28 Z" fill="${AMBER}"/>
+      </g>
+      ${sparkle(310, 110, 1.1)}${sparkle(782, 90, 0.7)}${sparkle(1040, 220, 0.7)}`,
+  },
+
+  // A stack of solved problem cards and a pencil: a problems-solved milestone.
+  problems: {
+    colors: { from: "#3f37c9", to: ROSE },
+    art: `
+      <g transform="translate(566 226)">
+        <g transform="rotate(-13)" filter="url(#shadow)"><rect x="-150" y="-112" width="300" height="224" rx="24" fill="#ffffff" fill-opacity="0.55"/></g>
+        <g transform="rotate(-6)" filter="url(#shadow)"><rect x="-150" y="-112" width="300" height="224" rx="24" fill="#ffffff" fill-opacity="0.8"/></g>
+        <g filter="url(#shadow)">
+          <rect x="-150" y="-112" width="300" height="224" rx="24" fill="#ffffff"/>
+          ${[-62, 0, 62]
+            .map(
+              (y, i) => `<circle cx="-104" cy="${y}" r="20" fill="${MINT}"/><path d="M-113 ${y + 1} L-106 ${y + 8} L-94 ${y - 7}" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="-70" y="${y - 8}" width="${[176, 132, 158][i]}" height="16" rx="8" fill="#dcd9fa"/>`,
+            )
+            .join("")}
+        </g>
+      </g>
+      <g transform="translate(792 258) rotate(38)" filter="url(#shadow)">
+        <rect x="-22" y="-150" width="44" height="210" rx="6" fill="${AMBER}"/>
+        <rect x="-22" y="-150" width="44" height="34" rx="6" fill="${ROSE}"/>
+        <path d="M-22 60 L0 112 L22 60 Z" fill="#ffe9bd"/><path d="M-8 92 L0 112 L8 92 Z" fill="${NAVY}"/>
+      </g>
+      ${sparkle(350, 104, 1.2)}${sparkle(900, 100, 1, AMBER, 1)}${sparkle(940, 340, 0.7)}`,
+  },
+
+  // A podium with a trophy on the top step: promoted to the next league.
+  promoted: {
+    colors: { from: "#3f37c9", to: "#d9547a", glow: "#ffe2a8" },
+    art: `
+      <g transform="translate(600 ${H})" filter="url(#shadow)">
+        <rect x="-246" y="-112" width="164" height="112" rx="14" fill="#ffffff" fill-opacity="0.72"/>
+        <rect x="-82" y="-170" width="164" height="170" rx="14" fill="#ffffff"/>
+        <rect x="82" y="-76" width="164" height="76" rx="14" fill="#ffffff" fill-opacity="0.6"/>
+        <g font-family="Georgia, 'Times New Roman', serif" font-size="64" text-anchor="middle" fill="${INDIGO}">
+          <text x="0" y="-76">1</text><text x="-164" y="-34" fill-opacity="0.75">2</text><text x="164" y="-14" fill-opacity="0.75">3</text>
+        </g>
+      </g>
+      <g transform="translate(600 196)" filter="url(#shadow)">
+        <path d="M-58 -84 H58 V-30 A58 58 0 0 1 -58 -30 Z" fill="${AMBER}"/>
+        <path d="M-58 -66 H-92 A34 34 0 0 0 -58 -22 M58 -66 H92 A34 34 0 0 1 58 -22" fill="none" stroke="${AMBER}" stroke-width="14"/>
+        <rect x="-10" y="24" width="20" height="30" fill="${AMBER}"/><rect x="-44" y="50" width="88" height="20" rx="8" fill="${AMBER}"/>
+        <path d="M0 -70 L8 -50 L30 -50 L12 -36 L19 -14 L0 -27 L-19 -14 L-12 -36 L-30 -50 L-8 -50 Z" fill="#ffffff"/>
+      </g>
+      <g transform="translate(868 196)" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9">
+        <path d="M0 50 V-50 M-34 -16 L0 -50 L34 -16"/>
+      </g>
+      ${sparkle(350, 110, 1.3, AMBER, 1)}${sparkle(432, 232, 0.8)}${sparkle(934, 92, 0.9)}`,
+  },
+
+  // The ladder of league shields with one lit: a new week in a different league.
+  league: {
+    colors: { from: "#23225f", to: "#5b4be0" },
+    art: `
+      <path d="M150 372 L1050 150" stroke="#ffffff" stroke-opacity="0.3" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 18"/>
+      ${[
+        [240, 336, 0.62, 0.5],
+        [420, 292, 0.72, 0.6],
+        [600, 240, 1.18, 1],
+        [786, 204, 0.72, 0.6],
+        [960, 160, 0.62, 0.5],
+      ]
+        .map(
+          ([x, y, s, o], i) => `<g transform="translate(${x} ${y}) scale(${s})" ${i === 2 ? 'filter="url(#shadow)"' : `opacity="${o}"`}>
+        <path d="M0 -112 L92 -78 V-4 C92 54 52 94 0 116 C-52 94 -92 54 -92 -4 V-78 Z" fill="${i === 2 ? AMBER : "#ffffff"}"/>
+        <path d="M0 -78 L62 -54 V-4 C62 36 34 66 0 82 C-34 66 -62 36 -62 -4 V-54 Z" fill="${i === 2 ? "#ffe08f" : "#dcd9fa"}"/>
+        ${i === 2 ? `<path d="M0 -46 L12 -16 L44 -16 L18 4 L28 36 L0 16 L-28 36 L-18 4 L-44 -16 L-12 -16 Z" fill="${NAVY}"/>` : ""}
+      </g>`,
+        )
+        .join("")}
+      ${sparkle(330, 120, 1.1)}${sparkle(820, 350, 0.9)}${sparkle(1080, 300, 0.7, MINT, 1)}`,
+  },
 };
 
 const out = new URL("../public/email/", import.meta.url);

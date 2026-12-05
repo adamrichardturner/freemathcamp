@@ -35,7 +35,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="29 November 2026"
+      updated="5 December 2026"
       sections={SECTIONS}
       lede={
         <>
@@ -188,6 +188,9 @@ export default function PrivacyPage() {
         <p>
           In the iPhone and iPad app, the session token is kept in the iOS keychain instead of a cookie, and the app keeps your theme and sound choices on the device. The app has no advertising or analytics SDKs, and it does not track you across other companies’ apps or websites.
         </p>
+        <p>
+          If the app crashes, hangs or hits an error, it sends us a crash report so we can fix the problem: the error message and where in the code it happened, the app and iOS versions, the device model, the screen that was open, and the link that opened the app, with any codes in that link removed. Crash details iOS collects itself come through Apple’s MetricKit, with no third-party crash service. A report is not linked to your account. It carries a random id the app creates when it is installed, so we can tell one phone’s repeated crash from many phones, and the app keeps that id, the last screen and link, and any report it has not sent yet in the iOS keychain.
+        </p>
         <p>A push subscription, if you allow notifications, is stored on our server as described above. The browser or the phone keeps its own copy of that subscription.</p>
       </LegalSection>
 
@@ -238,6 +241,7 @@ export default function PrivacyPage() {
           <li>Google sign-in check cookie: about 10 minutes.</li>
           <li>Dismissed notices: deleted about 30 days after you dismiss them. Read notices you have not kept: deleted about 180 days after you read them. Notices you keep stay until you dismiss them or delete the account.</li>
           <li>Push subscription: until the push service reports that it is no longer valid, you turn notifications off on that device, or you delete the account.</li>
+          <li>App crash reports: deleted 90 days after we receive them.</li>
           <li>Host logs: for the host’s ordinary security retention, separate from your account.</li>
         </ul>
         <p>
