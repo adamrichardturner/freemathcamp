@@ -205,4 +205,20 @@ describe.skipIf(!enabled)("admin API", () => {
     const adminId = (await asAdmin("get", "/api/auth/me")).body.user.id;
     expect((await asAdmin("delete", `/api/admin/users/${adminId}`, { confirmEmail: ADMIN_EMAIL })).status).toBe(400);
   });
+
+  it("lists the app's crash reports, newest first and by kind", async () => {
+    const installId = crypto.randomUUID();
+    const report = (kind: string, message: string) => request(app).post("/api/crash-reports").set("x-fmc-client", "ios").send({ installId, kind, message, route: "/lesson/place-value" });
+    expect((await report("js_fatal", "TypeError: undefined is not an object")).status).toBe(201);
+    expect((await report("hang", "App hang (2 sec)")).status).toBe(201);
+    try {
+      const all = (await asAdmin("get", "/api/admin/crash-reports?limit=200")).body.reports as { installId: string; kind: string; message: string }[];
+      expect(all.filter((r) => r.installId === installId).map((r) => r.kind)).toEqual(["hang", "js_fatal"]);
+      const fatal = (await asAdmin("get", "/api/admin/crash-reports?kind=js_fatal&limit=200")).body.reports as { installId: string; kind: string }[];
+      expect(fatal.every((r) => r.kind === "js_fatal")).toBe(true);
+      expect(fatal.some((r) => r.installId === installId)).toBe(true);
+    } finally {
+      await db.deleteFrom("crash_reports").where("install_id", "=", installId).execute();
+    }
+  });
 });

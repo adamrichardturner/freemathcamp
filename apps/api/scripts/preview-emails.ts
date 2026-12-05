@@ -9,9 +9,10 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { notices } from "../src/domain/notifications";
+import { notices, TOPIC_EMAIL_LABEL, topicOf } from "../src/domain/notifications";
 import { planReminder, type ReminderSnapshot } from "../src/domain/reminders";
-import { notificationEmail, passwordResetEmail, verificationEmail } from "../src/infrastructure/email/templates";
+import { courses } from "@fmc/curriculum";
+import { notificationEmail, passwordResetEmail, verificationEmail, type EmailProgress } from "../src/infrastructure/email/templates";
 
 const out = process.argv[2] ?? ".email-preview";
 const origin = process.argv[3] ?? "http://localhost:3000";
@@ -32,6 +33,22 @@ const snapshot: ReminderSnapshot = {
   nextLesson: { id: "equivalent-fractions", title: "Equivalent Fractions", unit: "Fractions" },
   remindersToday: 0,
 };
+/** A learner a few units in, for the progress every email shows. */
+const mastered = [8, 4, 5, 1];
+const progress: EmailProgress = {
+  course: "Foundations",
+  total: courses[0]!.units.reduce((n, u) => n + u.exercises.length, 0),
+  started: 21,
+  mastered: 18,
+  problems: 412,
+  streak: { current: 6, longest: 11 },
+  reviewsDue: 4,
+  dailyGoal: 10,
+  week: [12, 0, 16, 9, 21, 14, 12].map((problems, i) => ({ day: new Date(snapshot.now.getTime() - (6 - i) * 86_400_000).toISOString().slice(0, 10), problems })),
+  units: courses[0]!.units.map((u, i) => ({ title: u.title, total: u.exercises.length, mastered: mastered[i] ?? 0, started: Math.min(u.exercises.length, (mastered[i] ?? 0) + (i === 2 || i === 3 ? 2 : 0)) })),
+  next: { id: "equivalent-fractions", title: "Equivalent Fractions", unit: "Fractions" },
+  league: { tier: "Gold", rank: 4, size: 28, xp: 620 },
+};
 const daysAgo = (n: number) => new Date(snapshot.now.getTime() - n * 86_400_000);
 const reminder = (label: string, patch: Partial<ReminderSnapshot>) => {
   const draft = planReminder({ ...snapshot, ...patch });
@@ -50,14 +67,23 @@ const drafts = [
   notices.passwordResetByLink(1),
   notices.passwordReset(),
   notices.sessionsRevoked(2),
+  notices.passwordChanged(false, 0),
+  notices.providerLinked("apple"),
   notices.progressReset("Foundations"),
+  notices.unitMastered({ id: "integers", title: "Integers & Negative Numbers" }, 2),
+  notices.courseMilestone(0.25, 24, 95),
+  notices.problemsMilestone(500),
+  notices.leagueResult("2026-11-23", "promoted", "Gold", 3),
+  notices.leagueResult("2026-11-23", "demoted", "Silver", 26),
 ];
+/** Kinds that carry an unsubscribe link: everything but account and security notices. */
+const OPTIONAL = /^(reminder_|weekly_summary|unit_mastered|course_milestone|problems_milestone|league_result)/;
 
 const emails: [string, { subject: string; html: string }][] = [
   ["verification", verificationEmail({ name, link: `${origin}/verify-email?token=preview`, origin })],
-  ["password-reset-link", passwordResetEmail({ name, link: `${origin}/reset-password?token=preview`, origin })],
+  ["password-reset-link", passwordResetEmail({ name, link: `${origin}/reset-password?token=preview`, origin, progress })],
   ...drafts.map((d, i): [string, { subject: string; html: string }] => {
-    const isReminder = d.kind.startsWith("reminder_") || d.kind === "weekly_summary";
+    const isReminder = OPTIONAL.test(d.kind);
     return [
       `${String(i + 1).padStart(2, "0")}-${d.kind}`,
       notificationEmail({
@@ -70,9 +96,12 @@ const emails: [string, { subject: string; html: string }][] = [
         timeZone: snapshot.timeZone,
         link: `${origin}${d.href ?? "/learn"}`,
         reminder: isReminder,
+        ...(topicOf(d.kind) && { topic: TOPIC_EMAIL_LABEL[topicOf(d.kind)!] }),
         unsubscribe: isReminder ? `${origin}/unsubscribe?token=preview` : undefined,
         settings: `${origin}/settings#notifications`,
         origin,
+        // Someone who hasn't started, or has just reset, has no progress to show.
+        ...(d.kind !== "reminder_start" && d.kind !== "progress_reset" && { progress }),
       }),
     ];
   }),
@@ -80,6 +109,9 @@ const emails: [string, { subject: string; html: string }][] = [
 
 mkdirSync(out, { recursive: true });
 for (const [file, email] of emails) writeFileSync(join(out, `${file}.html`), email.html);
+// Gmail clips a message's HTML at 102 kB.
+const largest = emails.reduce((a, b) => (b[1].html.length > a[1].html.length ? b : a));
+console.log(`Largest: ${largest[0]} at ${Math.round(Buffer.byteLength(largest[1].html) / 1024)} kB`);
 writeFileSync(
   join(out, "index.html"),
   `<!doctype html><meta charset="utf-8"><title>FreeMathCamp emails</title><body style="font:16px system-ui;padding:24px"><h1>FreeMathCamp emails</h1><ul>${emails

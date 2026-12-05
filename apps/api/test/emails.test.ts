@@ -1,7 +1,9 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { APP_LINK_PATHS } from "../src/domain/app-links";
 import { notices } from "../src/domain/notifications";
 import { planReminder, type ReminderSnapshot } from "../src/domain/reminders";
-import { notificationEmail, passwordResetEmail, verificationEmail } from "../src/infrastructure/email/templates";
+import { notificationEmail, passwordResetEmail, verificationEmail, type EmailProgress } from "../src/infrastructure/email/templates";
 
 const origin = "https://freemathcamp.app";
 const base: ReminderSnapshot = {
@@ -20,8 +22,32 @@ const base: ReminderSnapshot = {
   remindersToday: 0,
 };
 
-const send = (draft: ReturnType<typeof notices.welcome>, reminder: boolean) =>
+/** A learner part-way through the third unit, in a league. */
+const progress: EmailProgress = {
+  course: "Foundations",
+  total: 95,
+  started: 15,
+  mastered: 12,
+  problems: 412,
+  streak: { current: 6, longest: 11 },
+  reviewsDue: 4,
+  dailyGoal: 10,
+  week: [12, 0, 16, 9, 21, 14, 12].map((problems, i) => ({ day: `2026-11-${24 + i}`, problems })),
+  units: [
+    { title: "Number Sense & Arithmetic", total: 8, started: 8, mastered: 8 },
+    { title: "Integers & Negative Numbers", total: 4, started: 4, mastered: 4 },
+    { title: "Fractions", total: 7, started: 3, mastered: 0 },
+    { title: "Decimals & Percentages", total: 5, started: 0, mastered: 0 },
+    { title: "Ratios & Proportions", total: 3, started: 0, mastered: 0 },
+    { title: "Exponents & Roots", total: 7, started: 0, mastered: 0 },
+  ],
+  next: { id: "equivalent-fractions", title: "Equivalent Fractions", unit: "Fractions" },
+  league: { tier: "Gold", rank: 4, size: 28, xp: 620 },
+};
+
+const send = (draft: ReturnType<typeof notices.welcome>, reminder: boolean, extra: { progress?: EmailProgress } = {}) =>
   notificationEmail({
+    ...extra,
     name: "Ada Lovelace",
     kind: draft.kind,
     title: draft.title,
@@ -39,11 +65,85 @@ const send = (draft: ReturnType<typeof notices.welcome>, reminder: boolean) =>
 
 describe("emails", () => {
   it("opens each with its own illustration from the site", () => {
-    expect(verificationEmail({ name: "Ada", link: `${origin}/verify-email?token=t`, origin }).html).toContain(`${origin}/email/verify.png`);
-    expect(passwordResetEmail({ name: "Ada", link: `${origin}/reset-password?token=t`, origin }).html).toContain(`${origin}/email/reset.png`);
-    expect(send(notices.newSignIn("Safari on iOS", "203.0.113.24"), false).html).toContain(`${origin}/email/security.png`);
-    expect(send(notices.progressReset("Foundations"), false).html).toContain(`${origin}/email/fresh.png`);
-    expect(send(planReminder(base)!, true).html).toContain(`${origin}/email/week.png`);
+    const art = (html: string) => /\/email\/([a-z]+)\.png/.exec(html)?.[1];
+    expect(art(verificationEmail({ name: "Ada", link: `${origin}/verify-email?token=t`, origin }).html)).toBe("verify");
+    expect(art(passwordResetEmail({ name: "Ada", link: `${origin}/reset-password?token=t`, origin }).html)).toBe("reset");
+    const drafts: [ReturnType<typeof notices.welcome>, string][] = [
+      [notices.newSignIn("Safari on iOS", "203.0.113.24"), "signin"],
+      [notices.providerLinked("google"), "linked"],
+      [notices.passwordChanged(true, 2), "password"],
+      [notices.passwordChanged(false, 0), "key"],
+      [notices.passwordReset(), "support"],
+      [notices.sessionsRevoked(2), "devices"],
+      [notices.progressReset("Foundations"), "fresh"],
+      [planReminder(base)!, "week"],
+      [notices.unitMastered({ id: "integers", title: "Integers & Negative Numbers" }, 2), "unit"],
+      [notices.courseMilestone(0.25, 24, 95), "summit"],
+      [notices.problemsMilestone(500), "problems"],
+      [notices.leagueResult("2026-11-23", "promoted", "Gold", 3), "promoted"],
+      [notices.leagueResult("2026-11-23", "demoted", "Silver", 26), "league"],
+    ];
+    for (const [draft, name] of drafts) expect(art(send(draft, false).html), draft.kind).toBe(name);
+    // Every illustration exists in the web app's public folder.
+    for (const [, name] of drafts) expect(existsSync(new URL(`../../web/public/email/${name}.png`, import.meta.url)), name).toBe(true);
+  });
+
+  it("shows where the learner stands: the week, the course, each unit and their league", () => {
+    const mail = send(planReminder(base)!, true, { progress });
+    expect(mail.html).toMatch(/Last 7 days[\s\S]*>84<\/b> problems/);
+    expect(mail.html).toMatch(/Your Foundations[\s\S]*>13%<\/b> mastered/);
+    expect(mail.html).toMatch(/Unit by unit[\s\S]*>2<\/b> of 6 complete/);
+    expect(mail.html).toContain("Gold League");
+    expect(mail.html).toContain("#4 of 28 · 620 XP");
+    expect(mail.text).toContain("Foundations: 12 of 95 lessons mastered (13%)");
+    expect(mail.text).toContain("Gold League: #4 of 28, 620 XP this week");
+    // Gmail clips a message at 102 kB.
+    expect(Buffer.byteLength(mail.html)).toBeLessThan(60_000);
+  });
+
+  it("links every shortcut to a page the app opens, and says so", () => {
+    const mail = send(planReminder(base)!, true, { progress });
+    const hrefs = [...mail.html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!).filter((h) => h.startsWith(origin));
+    for (const path of ["/progress", "/learn", "/courses/foundations", "/leagues", "/courses/foundations/equivalent-fractions"]) expect(hrefs).toContain(`${origin}${path}`);
+    // Only these stay on the web; everything else has a screen in the app.
+    const webOnly = /^\/(unsubscribe|privacy|terms|forgot-password|reset-password|email\/|$)/;
+    const opens = (path: string) => APP_LINK_PATHS.some((p) => (p.endsWith("/*") ? path.startsWith(p.slice(0, -1)) : path.split(/[?#]/)[0] === p));
+    for (const h of hrefs) {
+      const path = h.slice(origin.length) || "/";
+      expect(webOnly.test(path) || opens(path), path).toBe(true);
+    }
+    expect(mail.html).toContain("Opens in the app when it&#39;s installed");
+    expect(mail.text).toContain("Get the app: https://apps.apple.com/");
+    expect(passwordResetEmail({ name: "Ada", link: `${origin}/reset-password?token=t`, origin }).html).toContain("This link opens the website.");
+  });
+
+  it("celebrates a milestone with its number and what comes next", () => {
+    const problems = send(notices.problemsMilestone(500), true, { progress });
+    expect(problems.html).toMatch(/>500<[\s\S]*problems solved[\s\S]*Next milestone: 1,000/);
+    const course = send(notices.courseMilestone(0.25, 24, 95), true, { progress });
+    expect(course.html).toMatch(/>25%<[\s\S]*of Foundations mastered[\s\S]*24 of 95 lessons/);
+    const unit = send(notices.unitMastered({ id: "integers", title: "Integers & Negative Numbers" }, 2), true, { progress });
+    expect(unit.html).toMatch(/>Unit 2<[\s\S]*All 4 lessons/);
+    expect(unit.html).toContain("Equivalent Fractions");
+    const league = send(notices.leagueResult("2026-11-23", "promoted", "Gold", 3), true, { progress });
+    expect(league.html).toContain("Finished #3 last week");
+  });
+
+  it("keeps a learner's progress out of the confirm-email and brings it to the reset email", () => {
+    expect(verificationEmail({ name: "Ada", link: `${origin}/verify-email?token=t`, origin }).html).toContain("Number Sense &amp; Arithmetic");
+    const reset = passwordResetEmail({ name: "Ada", link: `${origin}/reset-password?token=t`, origin, progress });
+    expect(reset.html).toMatch(/Waiting for you[\s\S]*>12<\/b> of 95 lessons mastered/);
+    expect(reset.text).toContain("Streak: 6 days");
+    // Someone who hasn't started has nothing waiting.
+    expect(passwordResetEmail({ name: "Ada", link: `${origin}/reset-password?token=t`, origin, progress: { ...progress, started: 0, mastered: 0 } }).html).not.toContain("Waiting for you");
+  });
+
+  it("says what to do if a security change wasn't the learner's", () => {
+    const mail = send(notices.passwordChanged(true, 2), false, { progress });
+    expect(mail.html).toContain("If it wasn&#39;t you");
+    expect(mail.html).toContain("2 other devices");
+    expect(mail.html).toContain("Your progress is safe");
+    expect(mail.text).toContain("If this wasn't you:");
   });
 
   it("puts the week's numbers and the next lesson in the weekly summary", () => {

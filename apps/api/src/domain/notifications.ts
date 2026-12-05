@@ -166,6 +166,7 @@ export const notices = {
       title: `${name} sign-in connected`,
       body: `You can now sign in with ${name} as well as with your email address. If you didn't do this, review your account security straight away.`,
       href: "/settings#security",
+      data: { provider: name },
       dedupeKey: `${provider}_linked`,
     };
   },
@@ -174,12 +175,14 @@ export const notices = {
     title: hadPassword ? "Password changed" : "Password added",
     body: `${hadPassword ? "Your password was changed." : "You can now sign in with your email and password."}${signedOut ? ` We signed out ${plural(signedOut, "other device")}.` : ""} If this wasn't you, reset your password straight away.`,
     href: "/settings#security",
+    data: { signedOut },
   }),
   passwordResetByLink: (signedOut: number): NotificationDraft => ({
     kind: "password_changed",
     title: "Password reset",
     body: `Your password was reset from the link we emailed you.${signedOut ? ` We signed out ${plural(signedOut, "device")}.` : ""} If this wasn't you, reset your password again straight away and check the security of your email account.`,
     href: "/settings#security",
+    data: { signedOut, byLink: true },
   }),
   passwordReset: (): NotificationDraft => ({
     kind: "password_reset",
@@ -192,6 +195,7 @@ export const notices = {
     title: "Other devices signed out",
     body: `We signed you out on ${plural(count, "other device")}. Only the device you made this change on is still signed in.`,
     href: "/settings#security",
+    data: { count },
   }),
   leagueResult: (weekStart: string, result: "promoted" | "demoted", tier: string, rank: number): NotificationDraft => ({
     kind: "league_result",
@@ -201,6 +205,7 @@ export const notices = {
         ? `You finished #${rank} in your league last week. A new week has started in ${tier}.`
         : `You finished #${rank} last week, so this week you're in ${tier}. A strong week takes you straight back up.`,
     href: "/leagues",
+    data: { result, tier, rank },
     dedupeKey: `league:${weekStart}`,
   }),
   progressReset: (course: string): NotificationDraft => ({
@@ -208,6 +213,7 @@ export const notices = {
     title: `${course} progress reset`,
     body: "Your mastery and review schedule have been cleared, so you can start afresh. Lesson 1 is ready when you are.",
     href: "/courses/foundations",
+    data: { course },
   }),
 
   lessonCompleted: (lesson: { id: string; title: string }, next: { id: string; title: string } | null, unlocked: boolean): NotificationDraft => ({
@@ -235,7 +241,7 @@ export const notices = {
     title: `Unit ${unitNumber} mastered: ${unit.title}`,
     body: "Every lesson in this unit is mastered. That's a whole branch of maths you own now.",
     href: "/courses/foundations",
-    data: { unitId: unit.id },
+    data: { unitId: unit.id, unit: unit.title, unitNumber },
     dedupeKey: `unit_mastered:${unit.id}`,
   }),
   courseMilestone: (fraction: number, mastered: number, total: number): NotificationDraft => ({
@@ -243,7 +249,7 @@ export const notices = {
     title: fraction >= 1 ? "Foundations complete!" : `${Math.round(fraction * 100)}% of Foundations mastered`,
     body: fraction >= 1 ? `All ${total} lessons mastered. You're ready for calculus.` : `${mastered} of ${total} lessons mastered. Keep the momentum going.`,
     href: "/progress",
-    data: { fraction },
+    data: { fraction, mastered, total },
     dedupeKey: `course_milestone:${Math.round(fraction * 100)}`,
   }),
   streakMilestone: (days: number, startedOn: string): NotificationDraft => ({

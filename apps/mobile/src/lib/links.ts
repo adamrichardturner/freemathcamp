@@ -1,6 +1,7 @@
+import { articleBySlug } from "@fmc/curriculum/articles";
 import type { Href } from "expo-router";
 import { WEB_URL } from "./api";
-import { COURSE_ID } from "./course";
+import { COURSE_ID, exerciseRef } from "./course";
 
 /**
  * Maps a site path, as notifications and emails carry them
@@ -11,9 +12,10 @@ export const appPath = (webPath: string | null | undefined): string => {
   if (!webPath) return "/";
   const [path = "", query = ""] = webPath.split("#")[0]!.split("?");
   const lesson = new RegExp(`^/courses/${COURSE_ID}/([a-z0-9-]+)`).exec(path);
-  if (lesson) return `/lesson/${lesson[1]}`;
+  // A lesson that's been renamed or removed since the link was written opens the course map instead of an empty page.
+  if (lesson) return exerciseRef(lesson[1]!) ? `/lesson/${lesson[1]}` : "/course";
   const article = /^\/articles\/([a-z0-9-]+)\/?$/.exec(path);
-  if (article) return `/article/${article[1]}`;
+  if (article) return articleBySlug(article[1]!) ? `/article/${article[1]}` : "/course/articles";
   if (path.startsWith("/verify-email")) {
     const token = /(?:^|&)token=([^&]+)/.exec(query)?.[1];
     return token ? `/verify-email?token=${token}` : "/";

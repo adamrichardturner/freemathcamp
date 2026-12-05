@@ -5,6 +5,7 @@ import { notices } from "../domain/notifications";
 import { passwordResetEmail } from "../infrastructure/email/templates";
 import { PasswordHasher } from "../infrastructure/security/password";
 import { hashToken, newSessionToken } from "../infrastructure/security/tokens";
+import { emailProgress } from "./email-progress";
 import { notifySafely } from "./notifications";
 import { AccountRepository, EmailSender, PasswordResetTokenRepository, SessionRepository, UserRepository } from "./ports";
 
@@ -35,7 +36,12 @@ export const requestPasswordReset = (rawEmail: string) =>
     const { webOrigin } = yield* AppConfig;
     const token = newSessionToken();
     yield* tokens.create({ id: hashToken(token), userId: user.id, expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS) });
-    const email = passwordResetEmail({ name: user.display_name, link: `${webOrigin}/reset-password?token=${encodeURIComponent(token)}`, origin: webOrigin });
+    const email = passwordResetEmail({
+      name: user.display_name,
+      link: `${webOrigin}/reset-password?token=${encodeURIComponent(token)}`,
+      origin: webOrigin,
+      progress: yield* emailProgress(user),
+    });
     yield* Effect.flatMap(EmailSender, (s) => s.send({ to: user.email, ...email }));
     return { sent: true as const };
   });

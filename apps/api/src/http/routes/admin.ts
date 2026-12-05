@@ -1,9 +1,10 @@
 import { Effect } from "effect";
 import { Router } from "express";
 import { adminDeleteUser, adminOverview, adminResetProgress, adminSetPassword, adminUserDetail, adminUsers } from "../../application/admin";
+import { recentCrashReports } from "../../application/crash-reports";
 import { requireAdmin } from "../middleware/auth";
 import { handle, type AppRuntime } from "../runtime";
-import { AdminDeleteBody, AdminPasswordBody, AdminUserCourseParams, AdminUserParams, AdminUsersQuery, CourseParams, decode, ResetProgressBody } from "../validation";
+import { AdminDeleteBody, AdminPasswordBody, AdminUserCourseParams, AdminUserParams, AdminUsersQuery, CourseParams, CrashReportsQuery, decode, ResetProgressBody } from "../validation";
 
 /** /api/admin — analytics and account management. Every route is behind requireAdmin. */
 export const adminRoutes = (runtime: AppRuntime) => {
@@ -18,6 +19,9 @@ export const adminRoutes = (runtime: AppRuntime) => {
     "/users",
     h((req) => Effect.flatMap(decode(AdminUsersQuery, req.query), (q) => adminUsers({ query: q.q, platform: q.platform, page: q.page, pageSize: q.pageSize }))),
   );
+
+  // Crash and error reports from the iOS app, newest first.
+  router.get("/crash-reports", h((req) => Effect.flatMap(decode(CrashReportsQuery, req.query), (q) => recentCrashReports(q.limit, q.kind))));
 
   router.get(
     "/users/:id/:courseId",

@@ -10,6 +10,7 @@ import { csrfGuard, noStore } from "./middleware/security";
 import { accountRoutes } from "./routes/account";
 import { adminRoutes } from "./routes/admin";
 import { authRoutes } from "./routes/auth";
+import { crashReportRoutes } from "./routes/crash-reports";
 import { learningRoutes } from "./routes/learning";
 import { leagueRoutes } from "./routes/leagues";
 import { emailRoutes, notificationRoutes, pushRoutes } from "./routes/notifications";
@@ -52,6 +53,7 @@ export const createApp = (runtime: AppRuntime, opts: AppOptions) => {
   app.use("/api/me/notifications", notificationRoutes(runtime));
   app.use("/api/me/push", pushRoutes(runtime));
   app.use("/api/admin", adminRoutes(runtime));
+  app.use("/api/crash-reports", crashReportRoutes(runtime));
   app.use("/api/leagues", leagueRoutes(runtime));
   app.use("/api/me", accountRoutes(runtime, { secure: opts.secureCookies }));
   app.use("/api", learningRoutes(runtime));
