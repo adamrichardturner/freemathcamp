@@ -1,5 +1,11 @@
 # @fmc/mobile
 
+## 1.4.2
+
+### Patch Changes
+
+- [#52](https://github.com/adamrichardturner/freemathcamp/pull/52) [`db8d49f`](https://github.com/adamrichardturner/freemathcamp/commit/db8d49f59dcd924207fe5ec633de8b570cca95a3) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Tapping a notification on iPhone or iPad now opens the screen it is about instead of an error, and the app tries again by itself when it can't get through as it opens. The admin panel now lists the app's crash reports.
+
 ## 1.4.1
 
 ### Patch Changes
