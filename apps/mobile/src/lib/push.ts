@@ -61,5 +61,20 @@ export const watchPushToken = () =>
 
 export const setBadge = (n: number) => Notifications.setBadgeCountAsync(n).catch(() => {});
 
-/** Custom keys sit at the top level of the APNs payload: id, kind, category, href. */
-export const pushData = (r: Notifications.NotificationResponse) => r.notification.request.content.data as { id?: string; href?: string | null };
+type PushData = { id?: string; href?: string | null };
+const record = (v: unknown): Record<string, unknown> | null => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+
+/**
+ * The notification's id and where it leads, as the API sent them. The library
+ * fills `content.data` only from an object under the payload's "body" key and
+ * leaves it null otherwise, so the raw payload (kept whole on the trigger) is
+ * read as well: an older API sent the keys at the top level only. Whatever
+ * arrives, this returns an object: a push with nothing usable opens the home tab.
+ */
+export const pushData = (r: Notifications.NotificationResponse): PushData => {
+  const request = r?.notification?.request;
+  const trigger = record(request?.trigger);
+  const payload = trigger?.type === "push" ? record(trigger.payload) : null;
+  const found = [record(request?.content?.data), record(payload?.body), payload].find((d) => d && (typeof d.id === "string" || typeof d.href === "string"));
+  return { id: typeof found?.id === "string" ? found.id : undefined, href: typeof found?.href === "string" ? found.href : null };
+};

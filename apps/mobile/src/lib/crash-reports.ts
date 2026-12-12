@@ -125,7 +125,9 @@ const send = async (report: Report) => {
 /** Reports an error the app survived (the root ErrorBoundary, or a caught failure worth knowing about). */
 export const reportError = (kind: "js_error" | "render", error: unknown, extra?: Record<string, unknown>) => {
   if (!enabled) return;
-  void send(fromError(kind, error, extra)).catch(() => {});
+  const report = fromError(kind, error, extra);
+  // With no connection (which may be the very thing being reported), one more try a little later.
+  void send(report).catch(() => setTimeout(() => void send(report).catch(() => {}), 20_000));
 };
 
 /** Sends what earlier launches left behind: a fatal JS error, and MetricKit's crash and hang diagnostics. */

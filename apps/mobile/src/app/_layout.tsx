@@ -114,6 +114,18 @@ function App() {
     const timer = setTimeout(() => setUnknown(false), 600);
     return () => clearTimeout(timer);
   }, [unknown, account.known]);
+  // Each time that screen comes up we're told why (once we can be reached), with the link that opened the app.
+  useEffect(() => {
+    if (!unknown) return;
+    const e = queryClient.getQueryState(keys.me)?.error;
+    const cause = e instanceof Error && e.cause instanceof Error ? e.cause.message : undefined;
+    reportError("js_error", new Error(`Couldn't load the account at launch: ${e instanceof Error ? e.message : "unknown"}`), {
+      during: "loading the account",
+      status: e instanceof ApiError ? e.status : undefined,
+      cause,
+      phoneOnline: isOnline(),
+    });
+  }, [unknown]);
 
   // Losing the connection mid-session, and getting it back, is said once in passing.
   const connection = useConnection();
@@ -180,9 +192,14 @@ function App() {
       // The last response stays available for the whole launch: act on each once.
       if (!r || openedPush.current === r.notification.request.identifier) return;
       openedPush.current = r.notification.request.identifier;
-      const { id, href } = pushData(r);
-      if (id) void api.patch(`/me/notifications/${id}`, { read: true }).then(() => qc.invalidateQueries({ queryKey: keys.notifications }));
-      router.push(appHref(href));
+      // A push we can't read must not take the screen down with it: report it and stay put.
+      try {
+        const { id, href } = pushData(r);
+        if (id) void api.patch(`/me/notifications/${id}`, { read: true }).then(() => qc.invalidateQueries({ queryKey: keys.notifications })).catch(() => {});
+        router.push(appHref(href));
+      } catch (e) {
+        reportError("js_error", e, { during: "opening a push" });
+      }
     };
     open(Notifications.getLastNotificationResponse());
     const sub = Notifications.addNotificationResponseReceivedListener(open);

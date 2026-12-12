@@ -168,9 +168,13 @@ The user returned by the API carries the resolved choices under
    Send it again whenever iOS hands you a new token. Call `DELETE` with
    `{ "token" }` on sign-out.
 2. Pushes arrive as standard APNs alerts with a badge (the unread count), grouped
-   by `thread-id` (`account`, `progress` or `reminder`). Custom keys sit at the
-   top level of the payload: `id`, `kind`, `category`, `href` (an app path such
-   as `/courses/foundations/division`, to deep-link to) and `badge`.
+   by `thread-id` (`account`, `progress` or `reminder`). Beside `aps` the
+   payload carries `id`, `kind`, `category` and `href` (a site path such as
+   `/courses/foundations/division`, to deep-link to), both at the top level and
+   as an object under `body`. The app uses expo-notifications, which hands a
+   tapped push's data to the app only from an object under `body`; with text
+   there (as it once was) the app gets no data and the tap fails. `apnsPayload`
+   in `apps/api/src/infrastructure/push/gateway.ts` builds it.
 3. When the learner opens a push, call `PATCH /api/me/notifications/:id` with
    `{ "read": true }`, and show the same centre using the list endpoints above.
 4. The app (`apps/mobile`) signs in with a bearer token: it sends `x-fmc-client: ios`

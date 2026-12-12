@@ -37,13 +37,14 @@ export default function VerifyEmail() {
   }, [token]);
 
   // A link that never reached us is still good: it can be tried again once there's a connection.
+  // The learner does that themselves: the link works once, so it isn't sent again unasked.
   const offline = !!token && unanswered(verify.error);
   const failed = !token || verify.isError;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
       <View style={{ flex: 1, justifyContent: "center", padding: 24, gap: 20, width: "100%", maxWidth: widths.form + 48, alignSelf: "center" }}>
         {offline ? (
-          <ConnectionError onRetry={() => verify.mutate()} />
+          <ConnectionError onRetry={() => verify.mutate()} auto={false} />
         ) : failed ? (
           <>
             <IconChip name="envelope.badge.fill" size={56} />

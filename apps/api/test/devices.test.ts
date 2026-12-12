@@ -3,6 +3,7 @@ import { APP_LINK_PATHS, appleAppSiteAssociation } from "../src/domain/app-links
 import { parseDevice } from "../src/domain/devices";
 import { notices } from "../src/domain/notifications";
 import { planReminder } from "../src/domain/reminders";
+import { apnsPayload } from "../src/infrastructure/push/gateway";
 
 describe("parseDevice", () => {
   it("reads what the iOS app says about itself", () => {
@@ -82,5 +83,20 @@ describe("app links", () => {
       })!,
     ];
     for (const d of drafts) expect(covered(d.href!), `${d.kind} → ${d.href}`).toBe(true);
+  });
+});
+
+describe("apnsPayload", () => {
+  const message = { id: "5f0c0e1e-58a7-4a55-9d0c-3a8f2b3f7c11", kind: "league_result", category: "progress" as const, title: "Week over", body: "You finished 3rd.", href: "/leagues", badge: 2 };
+
+  it("shows the alert through Apple's own keys", () => {
+    expect(apnsPayload(message).aps).toEqual({ alert: { title: "Week over", body: "You finished 3rd." }, badge: 2, sound: "default", "thread-id": "progress" });
+  });
+
+  it("carries where a tap leads as an object under body, the only place the app's notification library reads", () => {
+    const p = apnsPayload(message);
+    // Text here instead of an object leaves the app with no data at all, and every tap fails.
+    expect(p.body).toEqual({ id: message.id, kind: "league_result", category: "progress", href: "/leagues" });
+    expect(p).toMatchObject({ id: message.id, href: "/leagues" });
   });
 });

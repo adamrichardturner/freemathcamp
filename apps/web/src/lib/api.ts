@@ -406,6 +406,28 @@ export interface League {
 
 /* ---- Admin ---- */
 
+export type CrashKind = "js_fatal" | "js_error" | "render" | "native_crash" | "hang";
+/** A crash or error report from the iOS app. Not linked to an account: `installId` is a random id per install. */
+export interface CrashReport {
+  id: string;
+  installId: string | null;
+  kind: CrashKind;
+  message: string;
+  stack: string | null;
+  platform: string;
+  appVersion: string | null;
+  build: string | null;
+  osVersion: string | null;
+  device: string | null;
+  /** The screen that was open. */
+  route: string | null;
+  /** The link that opened the app, with any codes in it removed. */
+  link: string | null;
+  details: Record<string, unknown> | null;
+  occurredAt: string;
+  receivedAt: string;
+}
+
 export interface AdminOverview {
   totals: {
     users: number;

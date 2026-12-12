@@ -58,6 +58,10 @@ export const useMe = () =>
     queryKey: keys.me,
     queryFn: async () => ((await session.load()) ? api.get<{ user: User | null }>("/auth/me").then((r) => r.user) : null),
     staleTime: 60_000,
+    // Opened from a notification, the app can be up before the phone's connection is. Whatever iOS
+    // says about the connection, the account gets two more quick tries before the app says it can't get through.
+    retry: (count, e) => !(e instanceof ApiError && e.status >= 400 && e.status < 500) && count < 2,
+    retryDelay: (count) => (count === 0 ? 600 : 1_500),
   });
 
 export const useSession = () => {

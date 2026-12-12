@@ -14,8 +14,25 @@ import type { PushSubscription } from "../db/schema";
 
 const TIMEOUT_MS = 10_000;
 
-/** Payload the service worker and the iOS app both understand. */
+/** Payload the site's service worker understands. */
 const payload = (m: PushMessage) => ({ id: m.id, kind: m.kind, category: m.category, title: m.title, body: m.body, href: m.href, badge: m.badge });
+
+/**
+ * What an iPhone is sent. `aps` is Apple's part: the alert, badge and sound.
+ * The rest says where a tap leads, and is there twice. The iOS app's
+ * notification library hands the app only the object under a key named "body",
+ * and nothing at all when "body" isn't an object (it was once the alert's text,
+ * and every tap on a push failed), so the link and id go there. They sit at the
+ * top level too, where the app reads the raw payload.
+ */
+export const apnsPayload = (m: PushMessage) => {
+  const data = { id: m.id, kind: m.kind, category: m.category, href: m.href };
+  return {
+    aps: { alert: { title: m.title, body: m.body }, badge: m.badge, sound: "default", "thread-id": m.category },
+    ...data,
+    body: data,
+  };
+};
 
 const webPushSender = (vapid: { publicKey: string; privateKey: string; subject: string }) => (sub: PushSubscription, m: PushMessage) =>
   Effect.tryPromise(() =>
@@ -73,10 +90,7 @@ const apnsSender = (cfg: ApnsConfig) => {
 
   return (sub: PushSubscription, m: PushMessage) =>
     Effect.async<PushResult>((resume) => {
-      const body = JSON.stringify({
-        aps: { alert: { title: m.title, body: m.body }, badge: m.badge, sound: "default", "thread-id": m.category },
-        ...payload(m),
-      });
+      const body = JSON.stringify(apnsPayload(m));
       const req = connection().request({
         ":method": "POST",
         ":path": `/3/device/${sub.endpoint}`,
