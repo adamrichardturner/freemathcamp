@@ -1,6 +1,6 @@
 import { LinearGradient as Wash } from "expo-linear-gradient";
-import { useEffect, useState } from "react";
-import { StyleSheet, View, useWindowDimensions } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { AppState, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { Easing, FadeIn, FadeOut, interpolate, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, type SharedValue } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from "react-native-svg";
@@ -158,13 +158,46 @@ const COPY: Record<Connection, { title: string; text: string }> = {
   },
 };
 
+/** How long each automatic retry waits: soon at first, then at an easy pace for as long as the state is on screen. */
+const RETRY_AFTER_MS = [3_000, 6_000, 12_000, 20_000];
+
+/**
+ * Tries again by itself while a didn't-load state is on screen. A phone just
+ * out of a pocket opens the app a moment before its connection is back, and
+ * that must not leave the learner in front of "Try again" with a working
+ * connection. Paused while the app is in the background or a try is under way.
+ */
+function useAutoRetry(onRetry: (() => void) | undefined, busy = false) {
+  const latest = useRef({ onRetry, busy });
+  useEffect(() => {
+    latest.current = { onRetry, busy };
+  });
+  const enabled = !!onRetry;
+  useEffect(() => {
+    if (!enabled) return;
+    let attempt = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      timer = setTimeout(() => {
+        if (AppState.currentState === "active" && !latest.current.busy) latest.current.onRetry?.();
+        attempt += 1;
+        wait();
+      }, RETRY_AFTER_MS[Math.min(attempt, RETRY_AFTER_MS.length - 1)]);
+    };
+    wait();
+    return () => clearTimeout(timer);
+  }, [enabled]);
+}
+
 /**
  * In place of a screen's content that didn't load: the illustration when the
- * connection is the reason, a plainer note when it's us.
+ * connection is the reason, a plainer note when it's us. It keeps trying by
+ * itself (`auto`), which suits anything safe to ask for twice.
  */
-export function ConnectionError({ onRetry, retrying }: { onRetry?: () => void; retrying?: boolean }) {
+export function ConnectionError({ onRetry, retrying, auto = true }: { onRetry?: () => void; retrying?: boolean; auto?: boolean }) {
   const { c } = useTheme();
   const connection = useConnection();
+  useAutoRetry(auto ? onRetry : undefined, retrying);
   const retry = onRetry && <Button title="Try again" icon="arrow.clockwise" variant="outline" size="sm" loading={retrying} onPress={onRetry} style={{ marginTop: 4 }} />;
   if (connection === "online")
     return (
@@ -205,6 +238,7 @@ export function ConnectionScreen({ onRetry, retrying }: { onRetry: () => void; r
     if (!retrying) setConnection(live);
   } else if (live === "offline" && connection !== "offline") setConnection("offline");
   const copy = connection === "online" ? { title: "We couldn't load your account", text: COPY.online.text } : COPY[connection];
+  useAutoRetry(onRetry, retrying);
   // Held sideways there's no height for a stack, so the art sits beside the words.
   const sideBySide = height < 520 && width > height;
   const art = Math.min(sideBySide ? height * 0.62 : width - 72, 340);

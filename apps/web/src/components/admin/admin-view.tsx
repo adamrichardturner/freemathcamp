@@ -11,12 +11,14 @@ import { api, ApiError, type AdminOverview } from "@/lib/api";
 import { COURSE_ID } from "@/lib/course";
 import { duration, pct } from "@/lib/format";
 import { AdminCharts, AdminTime, LessonTable } from "./admin-charts";
+import { AdminCrashes } from "./admin-crashes";
 import { AdminUsers } from "./admin-users";
 
 export const adminKeys = {
   overview: ["admin", "overview", COURSE_ID] as const,
   users: (q: string, page: number, platform = "all") => ["admin", "users", q, page, platform] as const,
   user: (id: string) => ["admin", "user", id] as const,
+  crashes: (kind: string) => ["admin", "crashes", kind] as const,
 };
 
 /**
@@ -57,6 +59,7 @@ export function AdminView() {
       <AdminCharts overview={overview.data} />
       <LessonTable lessons={overview.data.lessons} />
       <AdminUsers />
+      <AdminCrashes />
 
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Clock className="size-3.5" /> Learners have spent {duration(t.timeMs)} practising in total.

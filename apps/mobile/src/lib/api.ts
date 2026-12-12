@@ -75,9 +75,12 @@ async function request<T>(path: string, init?: { method?: string; json?: unknown
       },
       body: init?.json !== undefined ? JSON.stringify(init.json) : undefined,
     });
-  } catch {
+  } catch (cause) {
     reportReached(false);
-    throw new ApiError(0, "Offline", isOnline() ? "Can't reach FreeMathCamp. Check your connection and try again." : "No internet connection. Check your Wi-Fi or mobile data and try again.");
+    const e = new ApiError(0, "Offline", isOnline() ? "Can't reach FreeMathCamp. Check your connection and try again." : "No internet connection. Check your Wi-Fi or mobile data and try again.");
+    // What iOS said went wrong, for the report sent when the app can't load the account (see the root layout).
+    e.cause = cause;
+    throw e;
   }
   reportReached(true);
   const body = res.status === 204 ? null : await res.json().catch(() => null);

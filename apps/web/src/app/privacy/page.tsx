@@ -35,7 +35,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="5 December 2026"
+      updated="12 December 2026"
       sections={SECTIONS}
       lede={
         <>
@@ -189,7 +189,7 @@ export default function PrivacyPage() {
           In the iPhone and iPad app, the session token is kept in the iOS keychain instead of a cookie, and the app keeps your theme and sound choices on the device. The app has no advertising or analytics SDKs, and it does not track you across other companies’ apps or websites.
         </p>
         <p>
-          If the app crashes, hangs or hits an error, it sends us a crash report so we can fix the problem: the error message and where in the code it happened, the app and iOS versions, the device model, the screen that was open, and the link that opened the app, with any codes in that link removed. Crash details iOS collects itself come through Apple’s MetricKit, with no third-party crash service. A report is not linked to your account. It carries a random id the app creates when it is installed, so we can tell one phone’s repeated crash from many phones, and the app keeps that id, the last screen and link, and any report it has not sent yet in the iOS keychain.
+          If the app crashes, hangs or hits an error, it sends us a crash report so we can fix the problem: the error message and where in the code it happened, the app and iOS versions, the device model, the screen that was open, and the link that opened the app, with any codes in that link removed. When the app can’t load your account as it opens, the report also says what iOS gave as the reason and whether the phone had a connection. Crash details iOS collects itself come through Apple’s MetricKit, with no third-party crash service. A report is not linked to your account. It carries a random id the app creates when it is installed, so we can tell one phone’s repeated crash from many phones, and the app keeps that id, the last screen and link, and any report it has not sent yet in the iOS keychain.
         </p>
         <p>A push subscription, if you allow notifications, is stored on our server as described above. The browser or the phone keeps its own copy of that subscription.</p>
       </LegalSection>
