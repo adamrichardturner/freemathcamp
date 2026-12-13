@@ -1,5 +1,11 @@
 # @fmc/curriculum
 
+## 0.4.0
+
+### Minor Changes
+
+- [#55](https://github.com/adamrichardturner/freemathcamp/pull/55) [`a1a0061`](https://github.com/adamrichardturner/freemathcamp/commit/a1a00615d756b62f3d1a8fd298275bd04bcceb2e) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - From this version, an app or an open page that is behind the latest lessons shows the current question and its worked solution in practice, so an answer is never marked against a question you didn't see.
+
 ## 0.3.0
 
 ### Minor Changes
