@@ -1,5 +1,11 @@
 # @fmc/curriculum
 
+## 0.3.0
+
+### Minor Changes
+
+- [#54](https://github.com/adamrichardturner/freemathcamp/pull/54) [`9b5450f`](https://github.com/adamrichardturner/freemathcamp/commit/9b5450fa98f3232ef6d7606a79f05a8511e14700) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Practice questions now keep their numbers within reach, so a harder question asks for a new idea and not a longer sum: prime factorisation stops at 300, fraction arithmetic keeps to twelfths or simpler, and written sums keep to three-digit numbers. The top level of several topics now works backwards in place of bigger numbers, with missing-number sums, finding the whole from a percentage, and percentages over 100%.
+
 ## 0.2.0
 
 ### Minor Changes

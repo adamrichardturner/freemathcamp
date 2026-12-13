@@ -1,5 +1,12 @@
 # @fmc/web
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [[`9b5450f`](https://github.com/adamrichardturner/freemathcamp/commit/9b5450fa98f3232ef6d7606a79f05a8511e14700)]:
+  - @fmc/curriculum@0.3.0
+
 ## 0.6.0
 
 ### Minor Changes
