@@ -17,7 +17,7 @@ import { answerKeyboard, padKeys, textKeys } from "@/lib/answer-keyboard";
 import { api, type AttemptResponse, type PracticeItem, type PracticeMode, type Resolution, type RevealResponse, type SessionSummary, type StartPracticeResponse } from "@/lib/api";
 import { COURSE_ID, exerciseRef } from "@/lib/course";
 import { plainTex } from "@/lib/plain";
-import { useSessionCompleted } from "@/lib/queries";
+import { useInvalidateLearner, useSessionCompleted } from "@/lib/queries";
 import { playSound, preloadSounds } from "@/lib/sound";
 import { alpha, radius, useTheme } from "@/lib/theme";
 import { toast } from "@/lib/toast";
@@ -53,12 +53,15 @@ export default function Practice() {
   const ref = exerciseRef(id)!;
   const { c } = useTheme();
   const completed = useSessionCompleted();
+  const invalidate = useInvalidateLearner();
   const [session, setSession] = useState<StartPracticeResponse | null>(null);
   const [item, setItem] = useState<PracticeItem | null>(null);
   const [state, setState] = useState<ItemState>({ phase: "answering" });
   const [results, setResults] = useState<ItemResult[]>([]);
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [mastery, setMastery] = useState(0);
+  // Problems answered since the learner's data was last refreshed.
+  const unsaved = useRef(false);
 
   const start = useMutation({
     mutationFn: () => api.post<StartPracticeResponse>("/practice", { courseId: COURSE_ID, exerciseId: id, mode }),
@@ -80,11 +83,24 @@ export default function Practice() {
     mutationFn: () => api.post<SessionSummary>(`/practice/${session!.sessionId}/complete`),
     onSuccess: (s) => {
       setSummary(s);
+      unsaved.current = false;
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void completed(s, mode);
     },
     onError: (e) => toast.error(e, "Couldn't save your session."),
   });
+
+  // Every problem answered moves today's count, mastery, XP and the streak on straight away,
+  // whether or not the session is finished. Leaving part-way refreshes the learner's data,
+  // so the lesson underneath and the tabs never show where things stood before those problems.
+  useEffect(
+    () => () => {
+      if (!unsaved.current) return;
+      unsaved.current = false;
+      void invalidate();
+    },
+    [invalidate],
+  );
 
   // Start exactly once: a second start would abandon the first session server-side.
   const started = useRef(false);
@@ -99,6 +115,7 @@ export default function Practice() {
 
   const onResolved = (correct: boolean, resolution: Resolution, revealedAnswer?: string) => {
     setState({ phase: "resolved", correct, resolution, revealedAnswer });
+    unsaved.current = true;
     setMastery(resolution.mastery.after);
     setResults((r) => [...r, { struggle: resolution.struggle, cleanSolve: resolution.cleanSolve, revealed: !!revealedAnswer }]);
   };

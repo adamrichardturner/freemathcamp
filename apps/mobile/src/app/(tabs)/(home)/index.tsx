@@ -399,7 +399,10 @@ const QUEUE_ORDER: QueueKind[] = ["review", "challenge", "next", "continue"];
 const QUEUE_SHOWN = 5;
 
 function Queues({ queues }: { queues: Record<QueueKind, Recommendation[]> }) {
-  const [kind, setKind] = useState<QueueKind>(queues.review.length ? "review" : queues.challenge.length ? "challenge" : "next");
+  // The queue shown is the first with something in it until the learner picks one, so it
+  // moves on by itself once the reviews are done instead of staying on an empty list.
+  const [picked, setPicked] = useState<QueueKind | null>(null);
+  const kind = picked ?? QUEUE_ORDER.find((k) => queues[k].length) ?? "next";
   const [all, setAll] = useState(false);
   const { open } = useOpenLesson();
   const { c } = useTheme();
@@ -414,7 +417,7 @@ function Queues({ queues }: { queues: Record<QueueKind, Recommendation[]> }) {
         label="Learning queues"
         value={kind}
         onChange={(k) => {
-          setKind(k);
+          setPicked(k);
           setAll(false);
         }}
         inset={16}

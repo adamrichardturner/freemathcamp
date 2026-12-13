@@ -2,9 +2,23 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { unlockedBy, unlockedLessons } from "@fmc/curriculum";
-import { useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { api, ApiError, type AccountSettings, type Analytics, type CourseProgress, type Dashboard, type ExerciseDetail, type League, type User } from "@/lib/api";
+import {
+  api,
+  ApiError,
+  type AccountSettings,
+  type Analytics,
+  type CompletedToday,
+  type CourseProgress,
+  type Dashboard,
+  type ExerciseDetail,
+  type League,
+  type PracticeMode,
+  type Recommendation,
+  type SessionSummary,
+  type User,
+} from "@/lib/api";
 import { COURSE_ID, graph } from "@/lib/course";
 import { hardNavigate } from "@/lib/navigation";
 
@@ -67,19 +81,37 @@ export const useAccountSettings = () => useQuery({ queryKey: keys.settings, quer
 export const useProviders = () =>
   useQuery({ queryKey: keys.providers, queryFn: () => api.get<{ google: boolean; password: boolean }>("/auth/providers"), staleTime: Infinity });
 
-export const useCourseProgress = (enabled = true) =>
-  useQuery({ queryKey: keys.progress, queryFn: () => api.get<CourseProgress>(`/courses/${COURSE_ID}/progress`), enabled });
+/**
+ * A learner's progress changes wherever they practise: this tab, another tab, the iOS app.
+ * Coming back to the window asks again for anything older than a few seconds, so a page
+ * left open never keeps showing where things stood before.
+ */
+const LEARNER = { refetchOnWindowFocus: true } as const;
+
+/**
+ * For the dashboard itself, which is where a learner lands after a session, a redirect or a
+ * break. It never settles for what's cached: it asks again every time it comes into view
+ * (a first visit, or a page Next.js kept in the background being shown again), every time
+ * the window is looked at again and whenever the connection returns.
+ */
+const ALWAYS_FRESH = { refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always" } as const;
+
+/** `fresh` is for the dashboard's own copy: see ALWAYS_FRESH. */
+export const useCourseProgress = (enabled = true, fresh = false) =>
+  useQuery({ queryKey: keys.progress, queryFn: () => api.get<CourseProgress>(`/courses/${COURSE_ID}/progress`), enabled, ...(fresh ? ALWAYS_FRESH : LEARNER) });
 
 export const useDashboard = (enabled = true) =>
-  useQuery({ queryKey: keys.dashboard, queryFn: () => api.get<Dashboard>(`/courses/${COURSE_ID}/dashboard`), enabled });
+  useQuery({ queryKey: keys.dashboard, queryFn: () => api.get<Dashboard>(`/courses/${COURSE_ID}/dashboard`), enabled, ...ALWAYS_FRESH });
 
 export const useAnalytics = (enabled = true) =>
-  useQuery({ queryKey: keys.analytics, queryFn: () => api.get<Analytics>(`/courses/${COURSE_ID}/analytics`), enabled });
+  useQuery({ queryKey: keys.analytics, queryFn: () => api.get<Analytics>(`/courses/${COURSE_ID}/analytics`), enabled, ...LEARNER });
 
 export const useExerciseDetail = (id: string, enabled = true) =>
-  useQuery({ queryKey: keys.exercise(id), queryFn: () => api.get<ExerciseDetail>(`/courses/${COURSE_ID}/exercises/${id}`), enabled });
+  useQuery({ queryKey: keys.exercise(id), queryFn: () => api.get<ExerciseDetail>(`/courses/${COURSE_ID}/exercises/${id}`), enabled, ...LEARNER });
 
-export const useLeague = (enabled = true) => useQuery({ queryKey: keys.league, queryFn: () => api.get<League>("/leagues/me"), enabled });
+/** `fresh` is for the dashboard's league card: see ALWAYS_FRESH. */
+export const useLeague = (enabled = true, fresh = false) =>
+  useQuery({ queryKey: keys.league, queryFn: () => api.get<League>("/leagues/me"), enabled, ...(fresh ? ALWAYS_FRESH : LEARNER) });
 
 /**
  * Puts an updated user everywhere it's cached (the session and the settings page),
@@ -110,17 +142,59 @@ export const useLeagueOptIn = () => {
   });
 };
 
-/** After practice the whole learner model changes; refresh every view of it. */
+/**
+ * After practice the whole learner model changes; refresh every view of it. What the
+ * dashboard shows is fetched again there and then, even while it's out of view, so it is
+ * already up to date when the learner goes back to it. Pass `dashboard: false` when the
+ * cache was just given the API's own new dashboard.
+ */
 export const useInvalidateLearner = () => {
   const qc = useQueryClient();
-  return () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: keys.league }),
-      qc.invalidateQueries({ queryKey: keys.progress }),
-      qc.invalidateQueries({ queryKey: keys.dashboard }),
-      qc.invalidateQueries({ queryKey: keys.analytics }),
-      qc.invalidateQueries({ queryKey: ["exercise"] }),
-    ]);
+  return useCallback(
+    ({ dashboard = true }: { dashboard?: boolean } = {}) =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: keys.league, refetchType: "all" }),
+        qc.invalidateQueries({ queryKey: keys.progress, refetchType: "all" }),
+        dashboard && qc.invalidateQueries({ queryKey: keys.dashboard, refetchType: "all" }),
+        qc.invalidateQueries({ queryKey: keys.analytics }),
+        qc.invalidateQueries({ queryKey: ["exercise"] }),
+      ]),
+    [qc],
+  );
+};
+
+/**
+ * A practice session (learn, review or challenge) just finished. The API's answer carries
+ * the dashboard with the session counted, so it goes straight into the cache: the plan,
+ * today's count and the "done for today" state are right the moment the learner goes back,
+ * with nothing from before the session shown first. Everything else is fetched again.
+ * (An API from before that was added sends no dashboard: then the lesson is ticked off
+ * here, as the API will, while the fresh dashboard is on its way.)
+ */
+export const useSessionCompleted = () => {
+  const qc = useQueryClient();
+  const invalidate = useInvalidateLearner();
+  return async (s: SessionSummary, mode: PracticeMode) => {
+    if (s.dashboard) {
+      // A dashboard request sent before the session was saved would put the old plan back
+      // when it lands, so it is dropped first.
+      await qc.cancelQueries({ queryKey: keys.dashboard });
+      qc.setQueryData<Dashboard>(keys.dashboard, s.dashboard);
+      return invalidate({ dashboard: false });
+    }
+    const id = s.exerciseId;
+    const keep = (r: Recommendation | CompletedToday) => r.exerciseId !== id;
+    qc.setQueryData<Dashboard>(keys.dashboard, (d) => {
+      if (!d) return d;
+      const completed: CompletedToday = { exerciseId: id, mode, mastery: s.mastery.after, completedAt: new Date().toISOString() };
+      return {
+        ...d,
+        queues: Object.fromEntries(Object.entries(d.queues).map(([k, v]) => [k, v.filter(keep)])) as Dashboard["queues"],
+        day: { ...d.day, today: d.day.today.filter(keep), upcoming: d.day.upcoming.filter(keep), completed: [completed, ...d.day.completed.filter(keep)] },
+      };
+    });
+    return invalidate();
+  };
 };
 
 /**

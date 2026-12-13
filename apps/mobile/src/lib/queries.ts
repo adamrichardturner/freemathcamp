@@ -109,8 +109,21 @@ export const useAccountSettings = () => useQuery({ queryKey: keys.settings, quer
 export const useCourseProgress = (enabled = true) =>
   useQuery({ queryKey: keys.progress, queryFn: () => api.get<CourseProgress>(`/courses/${COURSE_ID}/progress`), enabled });
 
+/**
+ * The Learn tab is where a learner lands after a session, a link or a break, so it never
+ * settles for what's cached: it asks again whenever the screen is first shown, the app
+ * comes back to the foreground or the connection returns. (Coming back to the tab from a
+ * lesson or a session is `useRefreshOnFocus`.)
+ */
 export const useDashboard = (enabled = true) =>
-  useQuery({ queryKey: keys.dashboard, queryFn: () => api.get<Dashboard>(`/courses/${COURSE_ID}/dashboard`), enabled });
+  useQuery({
+    queryKey: keys.dashboard,
+    queryFn: () => api.get<Dashboard>(`/courses/${COURSE_ID}/dashboard`),
+    enabled,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+  });
 
 export const useAnalytics = (enabled = true) =>
   useQuery({ queryKey: keys.analytics, queryFn: () => api.get<Analytics>(`/courses/${COURSE_ID}/analytics`), enabled });
@@ -162,29 +175,46 @@ export const useLeagueOptIn = () => {
   });
 };
 
-/** After practice the whole learner model changes; refresh every view of it. */
+/**
+ * After practice the whole learner model changes; refresh every view of it. Pass
+ * `dashboard: false` when the cache was just given the API's own new dashboard.
+ */
 export const useInvalidateLearner = () => {
   const qc = useQueryClient();
-  return () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: keys.league }),
-      qc.invalidateQueries({ queryKey: keys.progress }),
-      qc.invalidateQueries({ queryKey: keys.dashboard }),
-      qc.invalidateQueries({ queryKey: keys.analytics }),
-      qc.invalidateQueries({ queryKey: ["exercise"] }),
-      qc.invalidateQueries({ queryKey: keys.counts }),
-    ]);
+  return useCallback(
+    ({ dashboard = true }: { dashboard?: boolean } = {}) =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: keys.league }),
+        qc.invalidateQueries({ queryKey: keys.progress }),
+        dashboard && qc.invalidateQueries({ queryKey: keys.dashboard }),
+        qc.invalidateQueries({ queryKey: keys.analytics }),
+        qc.invalidateQueries({ queryKey: ["exercise"] }),
+        qc.invalidateQueries({ queryKey: keys.counts }),
+      ]),
+    [qc],
+  );
 };
 
 /**
- * A practice session (learn, review or challenge) just finished: tick the lesson
- * off today's plan straight away, as the API will, so the Learn screen never
- * offers it again while the fresh dashboard is on its way; then refresh it all.
+ * A practice session (learn, review or challenge) just finished. The API's answer
+ * carries the dashboard with the session counted, so it goes straight into the cache:
+ * the plan, today's count and the "done for today" state are right the moment the
+ * Learn tab is back in view, with nothing from before the session shown first.
+ * Everything else is fetched again. (An API from before that was added sends no
+ * dashboard: then the lesson is ticked off here, as the API will, while the fresh
+ * dashboard is on its way.)
  */
 export const useSessionCompleted = () => {
   const qc = useQueryClient();
   const invalidate = useInvalidateLearner();
-  return (s: SessionSummary, mode: PracticeMode) => {
+  return async (s: SessionSummary, mode: PracticeMode) => {
+    if (s.dashboard) {
+      // A dashboard request sent before the session was saved would put the old plan back
+      // when it lands, so it is dropped first.
+      await qc.cancelQueries({ queryKey: keys.dashboard });
+      qc.setQueryData<Dashboard>(keys.dashboard, s.dashboard);
+      return invalidate({ dashboard: false });
+    }
     const id = s.exerciseId;
     const keep = (r: Recommendation | CompletedToday) => r.exerciseId !== id;
     qc.setQueryData<Dashboard>(keys.dashboard, (d) => {

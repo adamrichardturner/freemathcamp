@@ -18,6 +18,7 @@ import {
 } from "../domain/engine";
 import { Conflict, NotFound } from "../domain/errors";
 import { xpFor } from "../domain/leagues";
+import { dashboard } from "./analytics";
 import { awardXp } from "./leagues";
 import type { PracticeItem, PracticeSession, User } from "../infrastructure/db/schema";
 import { newSeed } from "../infrastructure/security/tokens";
@@ -245,5 +246,8 @@ export const completePractice = (user: User, sessionId: string) =>
         (id) => getExercise(session.course_id, id)?.unit.id,
         getExercise(session.course_id, session.exercise_id)?.unit.id,
       ).slice(0, 3),
+      // The dashboard as it stands now this session is counted, so the apps can show it
+      // the moment the learner goes back, without first showing the one from before.
+      dashboard: yield* dashboard(userId, session.course_id, user.learning_mode, user.daily_goal),
     };
   });

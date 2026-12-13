@@ -13,6 +13,7 @@ import { api, type User } from "@/lib/api";
 import { useLayout } from "@/lib/layout";
 import { pushPermission, registerPush } from "@/lib/push";
 import { useApplyUser, useLeagueOptIn, useSession } from "@/lib/queries";
+import { playSound, setSoundEffectsEnabled, useSoundEffects } from "@/lib/sound";
 import { alpha, radius, useTheme } from "@/lib/theme";
 import { tour } from "@/lib/tour";
 
@@ -187,6 +188,11 @@ export default function Onboarding() {
               <Text muted style={wide ? { fontSize: 17, lineHeight: 26 } : { fontSize: 16, lineHeight: 23 }}>
                 {s.text}
               </Text>
+              {s.name === "lesson" && (
+                <View style={{ paddingTop: 6 }}>
+                  <LessonSounds />
+                </View>
+              )}
               {s.name === "path" && user && (
                 <View style={{ paddingTop: 6 }}>
                   <LearningModeCards mode={user.learningMode} row={medium && !beside} />
@@ -329,6 +335,35 @@ function Dot({ index, position }: { index: number; position: Position }) {
     return { width: 7 + near * 21, opacity: at > index ? 0.45 + near * 0.55 : 1, backgroundColor: at > index - 0.5 ? c.primary : c.border };
   });
   return <Animated.View style={[{ height: 7, borderRadius: 4 }, style]} />;
+}
+
+/** The sounds practice makes when an answer is checked: on unless switched off here or in Settings, on this device. */
+function LessonSounds() {
+  const { c } = useTheme();
+  const on = useSoundEffects();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: radius.xl, borderCurve: "continuous", borderWidth: 2, borderColor: on ? c.primary : c.border, backgroundColor: on ? alpha(c.primary, 0.07) : c.card }}>
+      <View style={{ width: 38, height: 38, borderRadius: 11, borderCurve: "continuous", alignItems: "center", justifyContent: "center", backgroundColor: on ? alpha(c.chart2, 0.16) : c.muted }}>
+        <Icon name={on ? "speaker.wave.2.fill" : "speaker.slash.fill"} size={18} color={on ? c.chart2 : c.mutedForeground} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text weight="semibold">Lesson sounds</Text>
+        <Text variant="small" muted>
+          A chime for a right answer and a sound for a wrong one. Change this any time in Settings.
+        </Text>
+      </View>
+      <Switch
+        value={on}
+        onValueChange={(next) => {
+          setSoundEffectsEnabled(next);
+          // Switched back on: play the chime, so it's clear what the switch is for.
+          if (next) playSound("correct");
+        }}
+        trackColor={{ true: c.primary }}
+        accessibilityLabel="Lesson sounds"
+      />
+    </View>
+  );
 }
 
 function LeagueJoin({ user }: { user: User }) {

@@ -138,6 +138,16 @@ describe.skipIf(!enabled)("API", () => {
     expect(done.body.problems).toBe(targetItems);
     expect(done.body.mastery.after).toBeGreaterThan(done.body.mastery.before);
     expect(new Date(done.body.nextReviewAt).getTime()).toBeGreaterThan(Date.now());
+    // The answer carries the dashboard with this session already counted, and it is the one the API serves next.
+    expect(done.body.dashboard.day).toMatchObject({ goal: 10, done: targetItems, complete: false });
+    expect(done.body.dashboard.day.completed.map((c: { exerciseId: string }) => c.exerciseId)).toEqual(["add-subtract"]);
+    expect(done.body.dashboard.day.today.map((r: { exerciseId: string }) => r.exerciseId)).not.toContain("add-subtract");
+    expect(done.body.dashboard.stats.streak).toMatchObject({ current: 1, activeToday: true });
+    const served = (await agent.get("/api/courses/foundations/dashboard")).body;
+    const ids = (list: { exerciseId: string }[]) => list.map((r) => r.exerciseId);
+    expect(served.day).toMatchObject({ goal: done.body.dashboard.day.goal, done: done.body.dashboard.day.done, complete: done.body.dashboard.day.complete });
+    for (const part of ["today", "upcoming", "completed"] as const) expect(ids(served.day[part])).toEqual(ids(done.body.dashboard.day[part]));
+    expect(served.stats).toMatchObject({ reviewsDue: done.body.dashboard.stats.reviewsDue, problemsSolved: done.body.dashboard.stats.problemsSolved, exercisesStarted: done.body.dashboard.stats.exercisesStarted });
 
     const progress = await agent.get("/api/courses/foundations/progress");
     const row = progress.body.exercises.find((e: { exerciseId: string }) => e.exerciseId === "add-subtract");

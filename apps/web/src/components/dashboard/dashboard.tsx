@@ -21,16 +21,30 @@ import { course, exerciseRef } from "@/lib/course";
 import { greeting, minutes, shortMinutes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+const QUEUE_ORDER: QueueKind[] = ["review", "challenge", "next", "continue"];
+
 export function DashboardView() {
   const { user, ready, verified } = useSession();
-  const { data, isError, refetch } = useDashboard(verified);
-  const { data: progress, isFetched: progressFetched } = useCourseProgress(verified);
+  const { data: cached, isError, refetch, isFetching, isStale } = useDashboard(verified);
+  // The header reads the same dashboard and can fill the cache before this section hydrates.
+  // The server sent the skeleton, so while hydrating (session not yet known) this shows it too.
+  const data = verified ? cached : undefined;
+  const { data: progress, isFetched: progressFetched } = useCourseProgress(verified, true);
+  // The dashboard asks again each time it's shown. What's on screen is normally current
+  // already (a finished session brings its own new dashboard), so that is silent. Only when
+  // it is known to be out of date and the answer is slow to arrive does it say so, rather
+  // than pass off the old plan as today's.
+  const updating = !!data && isFetching && isStale;
 
   if (ready && user && !verified) return <VerifyEmailCard user={user} />;
   // Course progress fills the unit bars, so it lands with the rest rather than after.
   return (
     <Reveal ready={!!data && progressFetched} error={isError} onRetry={() => void refetch()} skeleton={<DashboardSkeleton />}>
-      {data && <DashboardBody data={data} user={user} progress={progress} />}
+      {data && (
+        <div aria-busy={updating} className={cn("transition-opacity duration-200 motion-reduce:transition-none", updating && "opacity-55 delay-300")}>
+          <DashboardBody data={data} user={user} progress={progress} />
+        </div>
+      )}
     </Reveal>
   );
 }
@@ -39,6 +53,10 @@ function DashboardBody({ data, user, progress }: { data: Dashboard; user: User |
   const { queues, stats, day } = data;
   const firstName = user?.displayName.split(" ")[0] ?? "there";
   const isNew = stats.exercisesStarted === 0;
+  // The queue shown is the first with something in it until the learner picks one, so it
+  // moves on by itself once the reviews are done instead of staying on an empty list.
+  const [pickedQueue, setPickedQueue] = useState<QueueKind | null>(null);
+  const queue = pickedQueue ?? QUEUE_ORDER.find((k) => queues[k].length) ?? "next";
 
   return (
     <div className="space-y-8">
@@ -82,16 +100,16 @@ function DashboardBody({ data, user, progress }: { data: Dashboard; user: User |
             <CardTitle>Your learning queues</CardTitle>
           </CardHeader>
           <CardContent>
-            <Tabs defaultValue={queues.review.length ? "review" : queues.challenge.length ? "challenge" : "next"}>
+            <Tabs value={queue} onValueChange={(v) => setPickedQueue(v as QueueKind)}>
               <TabsList className="w-full overflow-x-auto [scrollbar-width:none]">
-                {(["review", "challenge", "next", "continue"] as QueueKind[]).map((k) => (
+                {QUEUE_ORDER.map((k) => (
                   <TabsTrigger key={k} value={k} className="gap-1.5">
                     {queueMeta[k].label}
                     <span className="rounded-full bg-muted px-1.5 text-[10px] tabular-nums">{queues[k].length}</span>
                   </TabsTrigger>
                 ))}
               </TabsList>
-              {(["review", "challenge", "next", "continue"] as QueueKind[]).map((k) => (
+              {QUEUE_ORDER.map((k) => (
                 <TabsContent key={k} value={k} className="mt-3">
                   <QueueList items={queues[k]} kind={k} />
                 </TabsContent>
