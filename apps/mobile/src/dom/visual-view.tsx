@@ -1,6 +1,6 @@
 "use dom";
 
-import { generateProblem, getExercise, type Level, type Visual as VisualSpec } from "@fmc/curriculum";
+import { generateProblem, getExercise, problemFromData, type Level, type ProblemData, type Visual as VisualSpec } from "@fmc/curriculum";
 import { articleBySlug } from "@fmc/curriculum/articles";
 import { VisualDisplayProvider } from "@fmc/web/components/visuals/shared";
 import "./katex.generated.css";
@@ -14,13 +14,14 @@ import "./content.css";
 export type VisualTarget =
   | { kind: "lesson"; courseId: string; exerciseId: string; index: number }
   | { kind: "article"; slug: string; index: number }
-  | { kind: "problem"; courseId: string; exerciseId: string; seed: number; level: Level; solution: boolean };
+  /** `data` is the API's problem, when the practice screen is showing that and not the one built from the seed. */
+  | { kind: "problem"; courseId: string; exerciseId: string; seed: number; level: Level; data?: ProblemData; solution: boolean };
 
 /** Looks a visual up from its target (curriculum visuals hold functions, which can't cross the bridge). */
 function findVisual(target: VisualTarget): VisualSpec | undefined {
   if (target.kind === "problem") {
     const ref = getExercise(target.courseId, target.exerciseId);
-    const problem = ref ? generateProblem(ref, target.seed, target.level) : null;
+    const problem = target.data ? problemFromData(target.data) : ref ? generateProblem(ref, target.seed, target.level) : null;
     return (target.solution && problem?.solutionVisual) || problem?.visual;
   }
   const blocks = target.kind === "lesson" ? getExercise(target.courseId, target.exerciseId)?.exercise.lesson : articleBySlug(target.slug)?.body;

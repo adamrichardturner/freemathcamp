@@ -1,6 +1,6 @@
 "use dom";
 
-import { generateProblem, getExercise, type Level } from "@fmc/curriculum";
+import { generateProblem, getExercise, problemFromData, type Level, type ProblemData } from "@fmc/curriculum";
 import { Tex } from "@fmc/web/components/math/tex";
 import { CalculatorBadge } from "@fmc/web/components/practice/calculator-badge";
 import "./katex.generated.css";
@@ -15,7 +15,8 @@ import { Md } from "./web/md";
 
 /**
  * The rich parts of a practice problem, mirroring the web's problem card. The
- * problem is regenerated here from its seed (as the API does to mark it), and
+ * problem is regenerated here from its seed (as the API does to mark it), or
+ * rebuilt from `data` when the screen is showing the API's own problem, and
  * the native screen around it owns the answer box, buttons and state:
  * "question" is the prompt, its maths, visual and choices; "support" is the
  * hints taken so far and, once resolved, the worked solution.
@@ -25,6 +26,7 @@ export default function ProblemContent({
   exerciseId,
   seed,
   level,
+  data,
   section,
   scheme,
   choice = null,
@@ -40,6 +42,8 @@ export default function ProblemContent({
   exerciseId: string;
   seed: number;
   level: Level;
+  /** The API's problem, sent when this app's curriculum would build a different one from the seed. */
+  data?: ProblemData;
   section: "question" | "support";
   scheme: "light" | "dark";
   choice?: number | null;
@@ -62,10 +66,14 @@ export default function ProblemContent({
     setReady(true);
     await onReady?.();
   });
+  // Props cross the bridge as fresh objects each time, so the data is keyed by its text:
+  // the problem (and the functions its graphs draw) is rebuilt only when it changes.
+  const sent = data ? JSON.stringify(data) : null;
   const problem = useMemo(() => {
+    if (sent) return problemFromData(JSON.parse(sent) as ProblemData);
     const ref = getExercise(courseId, exerciseId);
     return ref ? generateProblem(ref, seed, level) : null;
-  }, [courseId, exerciseId, seed, level]);
+  }, [sent, courseId, exerciseId, seed, level]);
   if (!problem) return null;
 
   if (section === "support")

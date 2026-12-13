@@ -20,7 +20,18 @@ import { CalculatorBadge } from "./calculator-badge";
 const headline = (s: SessionSummary) =>
   s.accuracy === 1 ? "Flawless session!" : s.accuracy >= 0.8 ? "Great work!" : s.accuracy >= 0.5 ? "Solid progress" : "Tough one — that's how learning feels";
 
-export function SessionSummaryView({ summary, onAgain, restarting }: { summary: SessionSummary; onAgain: () => void; restarting: boolean }) {
+export function SessionSummaryView({
+  summary,
+  asked,
+  onAgain,
+  restarting,
+}: {
+  summary: SessionSummary;
+  /** The problems as the session showed them, by item index. One missing is built again from its seed. */
+  asked?: Record<number, IssuedProblem>;
+  onAgain: () => void;
+  restarting: boolean;
+}) {
   // Rounded first, so a change too small to show reads as +0% rather than a red "0%".
   const gained = Math.round((summary.mastery.after - summary.mastery.before) * 100);
   return (
@@ -58,7 +69,7 @@ export function SessionSummaryView({ summary, onAgain, restarting }: { summary: 
       <div className="space-y-5 p-5 sm:p-6">
         <NextSteps summary={summary} onAgain={onAgain} restarting={restarting} />
 
-        <ProblemBreakdown summary={summary} />
+        <ProblemBreakdown summary={summary} asked={asked} />
 
         {summary.brushUp.length > 0 && (
           <div className="rounded-xl border border-warning/30 bg-warning/[0.07] p-4">
@@ -160,11 +171,11 @@ const pace = (ms: number, expectedSeconds: number) => {
   return r <= 0.6 ? "quick" : r <= 1.4 ? "on pace" : "took a while";
 };
 
-function ProblemBreakdown({ summary }: { summary: SessionSummary }) {
+function ProblemBreakdown({ summary, asked }: { summary: SessionSummary; asked?: Record<number, IssuedProblem> }) {
   const ref = exerciseRef(summary.exerciseId);
   const problems = useMemo(
-    () => summary.items.map((it) => (ref && typeof it.seed === "number" ? generateProblem(ref, it.seed, it.level) : null)),
-    [ref, summary.items],
+    () => summary.items.map((it) => asked?.[it.index] ?? (ref && typeof it.seed === "number" ? generateProblem(ref, it.seed, it.level) : null)),
+    [ref, summary.items, asked],
   );
   const counts = summary.items.reduce<Record<Outcome, number>>((c, it) => ({ ...c, [outcomeOf(it)]: c[outcomeOf(it)] + 1 }), { clean: 0, slipped: 0, helped: 0, shown: 0 });
   const label = (its: SummaryItem[]) => its.map((it) => `Q${summary.items.indexOf(it) + 1}`).join(", ");

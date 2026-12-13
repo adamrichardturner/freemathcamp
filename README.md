@@ -74,7 +74,7 @@ Lessons are read on the page. They are not videos.
 
 - Explanations with typeset mathematics (KaTeX), named rules, callouts and step-through worked examples.
 - Animated diagrams and interactive explorers for slope, lines, parabolas, transformations, the unit circle, systems of equations, Pythagoras and more.
-- Unlimited practice. Each problem is produced from a seed. The API regenerates that same problem to mark the answer, so a score cannot be submitted from the browser.
+- Unlimited practice. Each problem is produced from a seed. The API regenerates that same problem to mark the answer, so a score cannot be submitted from the browser. Each problem also carries a check, so an app or an open page that is behind on a lesson's questions shows the API's problem in place of its own.
 - Questions never show their own answer. A diagram that would give it away, such as a completed area model or a graph of the roots, appears with the worked solution once the problem is answered. A test checks every lesson for this.
 - Answers can be typed as fractions, decimals, roots, `pi`, `e`, `ln(…)` or `log(…)`, and multiple solutions as a comma-separated list.
 - Hints, and the option to reveal a solution when you are stuck.

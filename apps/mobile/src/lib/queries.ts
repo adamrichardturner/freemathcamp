@@ -1,7 +1,7 @@
-import { unlockedBy, unlockedLessons } from "@fmc/curriculum";
+import { generateProblem, problemCheck, problemFromData, unlockedBy, unlockedLessons, type ExerciseRef, type IssuedProblem, type ProblemData } from "@fmc/curriculum";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   ApiError,
   api,
@@ -17,6 +17,7 @@ import {
   type NotificationCounts,
   type NotificationFilter,
   type NotificationPage,
+  type PracticeItem,
   type PracticeMode,
   type Recommendation,
   type SessionSummary,
@@ -40,6 +41,35 @@ export const keys = {
   notifications: ["notifications"] as const,
   counts: ["notifications", "counts"] as const,
   notificationList: (filter: NotificationFilter) => ["notifications", "list", filter] as const,
+  problem: (sessionId: string | undefined, index: number | undefined) => ["practice-problem", sessionId, index] as const,
+};
+
+/**
+ * The problem to show for a practice item, or null until there is one.
+ *
+ * It is built here from the item's seed, as the API builds it to mark the answer. The two
+ * only agree while this app and the API hold the same curriculum, and an app that has not
+ * been updated since a lesson's questions changed does not. So the item carries a check of
+ * the API's problem: when ours checks differently, the API's problem is fetched and shown in
+ * its place. `served` is that problem as data, for the web views that draw it.
+ */
+export const usePracticeProblem = (ref: ExerciseRef, sessionId: string | undefined, item: PracticeItem | null): { problem: IssuedProblem | null; served?: ProblemData } => {
+  const own = useMemo(() => (item ? generateProblem(ref, item.seed, item.level) : null), [item, ref]);
+  const differs = useMemo(() => !!own && !!item?.check && problemCheck(own) !== item.check, [own, item]);
+  const query = useQuery({
+    queryKey: keys.problem(sessionId, item?.index),
+    queryFn: () => api.get<{ problem: ProblemData }>(`/practice/${sessionId}/items/${item!.index}`),
+    enabled: differs && !!sessionId,
+    // The problem for an item never changes, and asking again once it's answered is refused.
+    staleTime: Infinity,
+    retry: 2,
+  });
+  const theirs = useMemo(() => (query.data ? problemFromData(query.data.problem) : null), [query.data]);
+  const failed = differs && query.isError;
+  useEffect(() => {
+    if (failed) toast.error(null, "Couldn't load this question. Check your connection.");
+  }, [failed]);
+  return differs ? { problem: theirs, served: query.data?.problem } : { problem: own };
 };
 
 /**

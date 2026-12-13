@@ -7,6 +7,7 @@ export * from "./core/access";
 export * from "./core/answers";
 export * from "./core/graph";
 export * from "./core/md";
+export * from "./core/problem-data";
 export * from "./core/variety";
 export * from "./core/rng";
 export type * from "./core/types";

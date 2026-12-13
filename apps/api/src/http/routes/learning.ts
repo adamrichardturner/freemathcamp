@@ -3,11 +3,11 @@ import { Effect } from "effect";
 import { Router } from "express";
 import { analytics, dashboard } from "../../application/analytics";
 import { courseProgress, exerciseDetail, markLessonViewed } from "../../application/learning";
-import { completePractice, revealAnswer, startPractice, submitAttempt } from "../../application/practice";
+import { completePractice, currentProblem, revealAnswer, startPractice, submitAttempt } from "../../application/practice";
 import type { User } from "../../infrastructure/db/schema";
 import { currentUser, requireUser, requireVerified } from "../middleware/auth";
 import { handle, type AppRuntime } from "../runtime";
-import { AttemptBody, CourseParams, decode, ExerciseParams, RevealBody, SessionParams, StartPracticeBody } from "../validation";
+import { AttemptBody, CourseParams, decode, ExerciseParams, ItemParams, RevealBody, SessionParams, StartPracticeBody } from "../validation";
 
 export const learningRoutes = (runtime: AppRuntime) => {
   const router = Router();
@@ -51,6 +51,10 @@ export const learningRoutes = (runtime: AppRuntime) => {
         return result;
       }),
     ),
+  );
+  router.get(
+    "/practice/:sessionId/items/:index",
+    h((req) => Effect.flatMap(decode(ItemParams, req.params), ({ sessionId, index }) => withUser(req, (uid) => currentProblem(uid, sessionId, index)))),
   );
   router.post(
     "/practice/:sessionId/attempts",

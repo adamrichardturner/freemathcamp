@@ -1,4 +1,4 @@
-import { formatAnswer, generateProblem, getExercise, questionKey, type Answer } from "@fmc/curriculum";
+import { formatAnswer, generateProblem, getExercise, problemCheck, problemData, problemFromData, questionKey, type Answer } from "@fmc/curriculum";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { handle } from "./helpers";
@@ -117,6 +117,19 @@ describe.skipIf(!enabled)("API", () => {
     for (let i = 0; i < targetItems; i++) {
       const problem = generateProblem(ref, item.seed, item.level);
       asked.add(questionKey(problem));
+      // Each item carries a check of the problem the API will mark, which a client compares with its own.
+      expect(item).toMatchObject({ index: i, check: problemCheck(problem) });
+      if (i === 1) {
+        // A client whose copy of the curriculum asks something else gets the current problem as data.
+        const served = await agent.get(`/api/practice/${sessionId}/items/1`);
+        expect(served.status).toBe(200);
+        expect(served.body.problem).toEqual(JSON.parse(JSON.stringify(problemData(problem))));
+        expect(problemCheck(problemFromData(served.body.problem))).toBe(item.check);
+        // Only the problem now being asked: not one already answered, one not yet issued, or a made-up index.
+        expect((await agent.get(`/api/practice/${sessionId}/items/0`)).status).toBe(409);
+        expect((await agent.get(`/api/practice/${sessionId}/items/2`)).status).toBe(409);
+        expect((await agent.get(`/api/practice/${sessionId}/items/next`)).status).toBe(400);
+      }
       const res =
         i === 2
           ? await post(`/api/practice/${sessionId}/reveal`, { index: i, timeMs: 60_000, hintsUsed: 2 })
@@ -136,6 +149,8 @@ describe.skipIf(!enabled)("API", () => {
     const done = await post(`/api/practice/${sessionId}/complete`);
     expect(done.status).toBe(200);
     expect(done.body.problems).toBe(targetItems);
+    // A finished session has no current problem to serve.
+    expect((await agent.get(`/api/practice/${sessionId}/items/${targetItems - 1}`)).status).toBe(409);
     expect(done.body.mastery.after).toBeGreaterThan(done.body.mastery.before);
     expect(new Date(done.body.nextReviewAt).getTime()).toBeGreaterThan(Date.now());
     // The answer carries the dashboard with this session already counted, and it is the one the API serves next.
