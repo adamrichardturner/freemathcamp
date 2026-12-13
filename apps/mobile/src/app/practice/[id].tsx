@@ -1,8 +1,8 @@
-import { evaluate, generateProblem, type Problem } from "@fmc/curriculum";
+import { evaluate, type Problem, type ProblemData } from "@fmc/curriculum";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeInRight, FadeOutLeft, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, ZoomIn } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,7 +17,7 @@ import { answerKeyboard, padKeys, textKeys } from "@/lib/answer-keyboard";
 import { api, type AttemptResponse, type PracticeItem, type PracticeMode, type Resolution, type RevealResponse, type SessionSummary, type StartPracticeResponse } from "@/lib/api";
 import { COURSE_ID, exerciseRef } from "@/lib/course";
 import { plainTex } from "@/lib/plain";
-import { useInvalidateLearner, useSessionCompleted } from "@/lib/queries";
+import { useInvalidateLearner, usePracticeProblem, useSessionCompleted } from "@/lib/queries";
 import { playSound, preloadSounds } from "@/lib/sound";
 import { alpha, radius, useTheme } from "@/lib/theme";
 import { toast } from "@/lib/toast";
@@ -111,7 +111,7 @@ export default function Practice() {
     preloadSounds();
   });
 
-  const problem = useMemo(() => (item ? generateProblem(ref, item.seed, item.level) : null), [item, ref]);
+  const { problem, served } = usePracticeProblem(ref, session?.sessionId, item);
 
   const onResolved = (correct: boolean, resolution: Resolution, revealedAnswer?: string) => {
     setState({ phase: "resolved", correct, resolution, revealedAnswer });
@@ -154,7 +154,7 @@ export default function Practice() {
           <SessionHeader total={session.targetItems} results={results} current={item.index} level={item.level} mastery={mastery} mode={mode} onExit={exit} />
           {/* The first problem fades in from its skeleton in place; later ones slide in. */}
           <Animated.View key={item.seed} entering={item.index > 0 ? FadeInRight.duration(250) : undefined} exiting={FadeOutLeft.duration(150)} style={{ flex: 1 }}>
-            <ProblemCard sessionId={session.sessionId} exerciseId={id} item={item} problem={problem} state={state} onResolved={onResolved} onNext={next} finishing={complete.isPending} />
+            <ProblemCard sessionId={session.sessionId} exerciseId={id} item={item} problem={problem} served={served} state={state} onResolved={onResolved} onNext={next} finishing={complete.isPending} />
           </Animated.View>
         </KeyboardAvoidingView>
       )}
@@ -212,6 +212,7 @@ function ProblemCard({
   exerciseId,
   item,
   problem,
+  served,
   state,
   onResolved,
   onNext,
@@ -221,6 +222,8 @@ function ProblemCard({
   exerciseId: string;
   item: PracticeItem;
   problem: Problem;
+  /** The API's problem as data, when that is the one shown and not the one built here from the seed. */
+  served?: ProblemData;
   state: ItemState;
   onResolved: (correct: boolean, r: Resolution, revealed?: string) => void;
   onNext: () => void;
@@ -328,6 +331,7 @@ function ProblemCard({
                 exerciseId={exerciseId}
                 seed={item.seed}
                 level={item.level}
+                data={served}
                 section="question"
                 scheme={scheme}
                 choice={choice}
@@ -338,7 +342,7 @@ function ProblemCard({
                   void Haptics.selectionAsync();
                   setChoice(i);
                 }}
-                onExpandVisual={async (solution) => zoom.open({ kind: "problem", courseId: COURSE_ID, exerciseId, seed: item.seed, level: item.level, solution })}
+                onExpandVisual={async (solution) => zoom.open({ kind: "problem", courseId: COURSE_ID, exerciseId, seed: item.seed, level: item.level, data: served, solution })}
                 dom={domProps}
               />
               {!isChoice && (
@@ -386,7 +390,7 @@ function ProblemCard({
               {/* Mounted from the start, collapsed until there is a hint or solution to show: a web view
                   takes a moment to start, which would otherwise be a pause after tapping Hint or Solution. */}
               <View style={hints > 0 || resolved ? undefined : { height: 0, marginTop: -16, overflow: "hidden" }}>
-                <HeldProblemContent courseId={COURSE_ID} exerciseId={exerciseId} seed={item.seed} level={item.level} section="support" scheme={scheme} hints={hints} resolved={resolved} correct={resolved && state.correct} dom={domProps} />
+                <HeldProblemContent courseId={COURSE_ID} exerciseId={exerciseId} seed={item.seed} level={item.level} data={served} section="support" scheme={scheme} hints={hints} resolved={resolved} correct={resolved && state.correct} dom={domProps} />
               </View>
             </Card>
           </Animated.View>

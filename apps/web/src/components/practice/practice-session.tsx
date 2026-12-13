@@ -1,10 +1,10 @@
 "use client";
 
-import { evaluate, generateProblem, type IssuedProblem, type Problem } from "@fmc/curriculum";
+import { evaluate, type IssuedProblem, type Problem } from "@fmc/curriculum";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowRight, Check, Eye, Lightbulb, Loader2, TrendingDown, TrendingUp, X } from "lucide-react";
 import { AnimatePresence, motion, useAnimationControls } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Md } from "@/components/math/md";
 import { Tex } from "@/components/math/tex";
@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Reveal } from "@/components/ui/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Visual } from "@/components/visuals/visual";
-import { useInvalidateLearner, useSessionCompleted } from "@/hooks/queries";
+import { useInvalidateLearner, usePracticeProblem, useSessionCompleted } from "@/hooks/queries";
 import { api, ApiError, type AttemptResponse, type PracticeItem, type PracticeMode, type Resolution, type RevealResponse, type SessionSummary, type StartPracticeResponse } from "@/lib/api";
 import { COURSE_ID, exerciseRef } from "@/lib/course";
 import { playSound, preloadSounds } from "@/lib/sound";
@@ -41,6 +41,8 @@ export function PracticeSession({ exerciseId, mode, onExit }: { exerciseId: stri
   const [item, setItem] = useState<PracticeItem | null>(null);
   const [state, setState] = useState<ItemState>({ phase: "answering" });
   const [results, setResults] = useState<ItemResult[]>([]);
+  // The problems as they were asked, by item index, for the summary to show again.
+  const [asked, setAsked] = useState<Record<number, IssuedProblem>>({});
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [mastery, setMastery] = useState(0);
   // Problems answered since the learner's data was last refreshed.
@@ -54,6 +56,7 @@ export function PracticeSession({ exerciseId, mode, onExit }: { exerciseId: stri
       setMastery(s.mastery);
       setState({ phase: "answering" });
       setResults([]);
+      setAsked({});
       setSummary(null);
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Couldn't start practice."),
@@ -94,13 +97,14 @@ export function PracticeSession({ exerciseId, mode, onExit }: { exerciseId: stri
 
   useEffect(preloadSounds, []);
 
-  const problem = useMemo(() => (item ? generateProblem(ref, item.seed, item.level) : null), [item, ref]);
+  const problem = usePracticeProblem(ref, session?.sessionId, item);
 
   const onResolved = (correct: boolean, resolution: Resolution, revealedAnswer?: string) => {
     setState({ phase: "resolved", correct, resolution, revealedAnswer });
     unsaved.current = true;
     setMastery(resolution.mastery.after);
     setResults((r) => [...r, { struggle: resolution.struggle, cleanSolve: resolution.cleanSolve, revealed: !!revealedAnswer }]);
+    if (item && problem) setAsked((a) => ({ ...a, [item.index]: problem }));
   };
 
   const next = () => {
@@ -113,7 +117,7 @@ export function PracticeSession({ exerciseId, mode, onExit }: { exerciseId: stri
     setState({ phase: "answering" });
   };
 
-  if (summary) return <SessionSummaryView summary={summary} onAgain={() => !start.isPending && start.mutate()} restarting={start.isPending} />;
+  if (summary) return <SessionSummaryView summary={summary} asked={asked} onAgain={() => !start.isPending && start.mutate()} restarting={start.isPending} />;
 
   // The first problem waits under a skeleton until it (and any lazy visual) has laid out;
   // later problems swap in with their own slide.

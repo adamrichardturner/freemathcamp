@@ -1,4 +1,4 @@
-import { checkAnswer, formatAnswer, freshSeed, generateProblem, getExercise, type ExerciseRef, type LearningMode } from "@fmc/curriculum";
+import { checkAnswer, formatAnswer, freshSeed, generateProblem, getExercise, problemCheck, problemData, type ExerciseRef, type LearningMode } from "@fmc/curriculum";
 import { Effect } from "effect";
 import {
   addDays,
@@ -13,7 +13,6 @@ import {
   updateMastery,
   updateStruggle,
   type ItemSignal,
-  type Level,
   type PracticeMode,
 } from "../domain/engine";
 import { Conflict, NotFound } from "../domain/errors";
@@ -33,6 +32,13 @@ const findExercise = (courseId: string, exerciseId: string) =>
   Effect.fromNullable(getExercise(courseId, exerciseId)).pipe(Effect.mapError(() => new NotFound({ resource: "exercise", id: exerciseId })));
 
 const itemsOf = (s: PracticeSession) => s.items as unknown as PracticeItem[];
+
+/**
+ * An item as a client gets it: its place in the session, the seed and level to build the
+ * problem from, and a check of the problem the API will mark. A client whose own copy of
+ * the curriculum builds a problem that checks differently asks for ours (`currentProblem`).
+ */
+const issue = (ref: ExerciseRef, index: number, item: PracticeItem) => ({ index, ...item, check: problemCheck(generateProblem(ref, item.seed, item.level)) });
 
 const loadActive = (userId: string, sessionId: string, index: number) =>
   Effect.gen(function* () {
@@ -68,7 +74,7 @@ export const startPractice = (userId: string, courseId: string, exerciseId: stri
       sessionId: session.id,
       mode,
       targetItems: session.target_items,
-      item: { index: 0, ...item },
+      item: issue(ref, 0, item),
       mastery: round(progress.mastery),
       expectedSeconds: ref.exercise.expectedSeconds,
     };
@@ -127,7 +133,7 @@ const resolveItem = (userId: string, session: PracticeSession, ref: ExerciseRef,
     });
 
     const results = yield* practice.itemResults(session.id);
-    let next: { index: number; seed: number; level: Level } | null = null;
+    let next: ReturnType<typeof issue> | null = null;
     if (results.length < session.target_items) {
       const signals: ItemSignal[] = results.map((x) => ({
         struggle: x.struggle,
@@ -138,7 +144,7 @@ const resolveItem = (userId: string, session: PracticeSession, ref: ExerciseRef,
       // Never ask the same question twice in one session: redraw the seed until it gives a new one.
       const nextItem: PracticeItem = { seed: freshSeed(ref.exercise, level, itemsOf(session), newSeed), level };
       yield* practice.appendItem(session.id, nextItem);
-      next = { index: index + 1, ...nextItem };
+      next = issue(ref, index + 1, nextItem);
     }
 
     return {
@@ -167,6 +173,16 @@ export const submitAttempt = (userId: string, sessionId: string, input: { index:
     const wrongAttempts = yield* practice.wrongAttemptsFor(sessionId, input.index);
     const resolution = yield* resolveItem(userId, session, ref, input.index, item, { wrongAttempts, revealed: false, hintsUsed: input.hintsUsed, timeMs });
     return { correct: true as const, feedback: null, wrongAttempts, ...resolution };
+  });
+
+/**
+ * The problem now being asked, as data. For a client whose copy of the curriculum is not
+ * ours: it shows this problem in place of the one it would have built from the seed.
+ */
+export const currentProblem = (userId: string, sessionId: string, index: number) =>
+  Effect.gen(function* () {
+    const { item, ref } = yield* loadActive(userId, sessionId, index);
+    return { problem: problemData(generateProblem(ref, item.seed, item.level)) };
   });
 
 export const revealAnswer = (userId: string, sessionId: string, input: { index: number; timeMs: number; hintsUsed: number }) =>

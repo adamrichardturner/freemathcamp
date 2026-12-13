@@ -83,6 +83,7 @@ const Hints = Schema.Int.pipe(Schema.between(0, 10));
 export const CourseParams = Schema.Struct({ courseId: Slug });
 export const ExerciseParams = Schema.Struct({ courseId: Slug, exerciseId: Slug });
 export const SessionParams = Schema.Struct({ sessionId: Schema.UUID });
+export const ItemParams = Schema.Struct({ sessionId: Schema.UUID, index: Schema.NumberFromString.pipe(Schema.int(), Schema.between(0, 50)) });
 export const StartPracticeBody = Schema.Struct({
   courseId: Slug,
   exerciseId: Slug,

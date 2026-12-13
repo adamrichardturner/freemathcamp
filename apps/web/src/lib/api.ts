@@ -295,6 +295,8 @@ export interface PracticeItem {
   index: number;
   seed: number;
   level: Level;
+  /** A check of the problem the API will mark. Missing from an API older than the check. */
+  check?: string;
 }
 
 export interface StartPracticeResponse {

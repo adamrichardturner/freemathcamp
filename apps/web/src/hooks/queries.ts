@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { unlockedBy, unlockedLessons } from "@fmc/curriculum";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { generateProblem, problemCheck, problemFromData, unlockedBy, unlockedLessons, type ExerciseRef, type IssuedProblem, type ProblemData } from "@fmc/curriculum";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import {
   api,
@@ -14,6 +14,7 @@ import {
   type Dashboard,
   type ExerciseDetail,
   type League,
+  type PracticeItem,
   type PracticeMode,
   type Recommendation,
   type SessionSummary,
@@ -31,6 +32,7 @@ export const keys = {
   exercise: (id: string) => ["exercise", COURSE_ID, id] as const,
   settings: ["settings"] as const,
   league: ["league"] as const,
+  problem: (sessionId: string | undefined, index: number | undefined) => ["practice-problem", sessionId, index] as const,
 };
 
 export const useMe = () =>
@@ -148,6 +150,33 @@ export const useLeagueOptIn = () => {
  * already up to date when the learner goes back to it. Pass `dashboard: false` when the
  * cache was just given the API's own new dashboard.
  */
+/**
+ * The problem to show for a practice item, or null until there is one.
+ *
+ * It is built here from the item's seed, as the API builds it to mark the answer. The two
+ * only agree while this page and the API hold the same curriculum, and a page left open
+ * across a deploy does not. So the item carries a check of the API's problem: when ours
+ * checks differently, the API's problem is fetched and shown in its place.
+ */
+export const usePracticeProblem = (ref: ExerciseRef, sessionId: string | undefined, item: PracticeItem | null): IssuedProblem | null => {
+  const own = useMemo(() => (item ? generateProblem(ref, item.seed, item.level) : null), [item, ref]);
+  const differs = useMemo(() => !!own && !!item?.check && problemCheck(own) !== item.check, [own, item]);
+  const served = useQuery({
+    queryKey: keys.problem(sessionId, item?.index),
+    queryFn: ({ signal }) => api.get<{ problem: ProblemData }>(`/practice/${sessionId}/items/${item!.index}`, { signal }),
+    enabled: differs && !!sessionId,
+    // The problem for an item never changes, and asking again once it's answered is refused.
+    staleTime: Infinity,
+    retry: 2,
+  });
+  const theirs = useMemo(() => (served.data ? problemFromData(served.data.problem) : null), [served.data]);
+  const failed = differs && served.isError;
+  useEffect(() => {
+    if (failed) toast.error("Couldn't load this question. Check your connection.", { id: "practice-problem" });
+  }, [failed]);
+  return differs ? theirs : own;
+};
+
 export const useInvalidateLearner = () => {
   const qc = useQueryClient();
   return useCallback(
