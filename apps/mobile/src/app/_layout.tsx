@@ -16,6 +16,7 @@ import { appHref, pendingLink } from "@/lib/links";
 import { isOnline, useConnection } from "@/lib/network";
 import { keys, switchUser, useApplyUser, useNotificationCounts, useSession, useSessionUnknown } from "@/lib/queries";
 import { pushData, registerPush, setBadge, watchPushToken } from "@/lib/push";
+import { loadSoundEffects } from "@/lib/sound";
 import { fonts, useTheme } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import { tour, useTourShowing } from "@/lib/tour";
@@ -27,6 +28,7 @@ void SplashScreen.preventAutoHideAsync();
 // has registered, then again once the page is ready; the first send's failure is harmless.
 LogBox.ignoreLogs(["Unable to find the 'DomWebView' view"]);
 void loadAppearance().then((scheme) => scheme && Appearance.setColorScheme(scheme));
+void loadSoundEffects();
 
 // Signed out, the welcome screen sits under the sign-in and sign-up sheets.
 export const unstable_settings = { anchor: "welcome" };

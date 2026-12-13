@@ -390,14 +390,14 @@ function SoundCard() {
   const enabled = useSoundEffects();
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   return (
-    <SettingsCard title="Sound effects" description="Remembered on this device.">
+    <SettingsCard title="Sounds" description="Remembered on this device.">
       <SettingRow
         title={
           <label htmlFor="sound-effects" className="flex items-center gap-2">
-            <Volume2 className="size-4 text-muted-foreground" /> Answer sounds
+            <Volume2 className="size-4 text-muted-foreground" /> Lesson sounds
           </label>
         }
-        description="A short sound when an answer is right or wrong."
+        description="The chime for a right answer and the sound for a wrong one, played as each answer is checked in practice."
         action={
           <Switch
             id="sound-effects"

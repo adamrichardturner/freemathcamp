@@ -16,6 +16,7 @@ import { COURSE_ID } from "@/lib/course";
 import { forgetPush } from "@/lib/push";
 import { keys, switchUser, useAccountSettings, useApplyUser, useInvalidateLearner, useLeagueOptIn, usePreferences, useSession, useSignOut } from "@/lib/queries";
 import { loadAppearance } from "@/lib/appearance";
+import { playSound, setSoundEffectsEnabled, useSoundEffects } from "@/lib/sound";
 import { alpha, useTheme } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import { useLayout } from "@/lib/layout";
@@ -33,6 +34,7 @@ export default function Settings() {
       <Profile user={user} />
       <Course user={user} />
       <AppearanceGroup />
+      <Sounds />
       <NotificationSettings user={user} />
       <Leagues user={user} />
       <Security user={user} linked={settings.data?.security.linkedProviders ?? []} otherSessions={settings.data?.security.otherSessions ?? 0} />
@@ -159,6 +161,26 @@ function AppearanceGroup() {
           ]}
         />
       </View>
+    </Group>
+  );
+}
+
+function Sounds() {
+  const on = useSoundEffects();
+  return (
+    <Group title="Sounds" footer={`Kept on this ${DEVICE}. Sounds also stay quiet while it's on silent.`}>
+      <ToggleRow
+        icon={on ? "speaker.wave.2.fill" : "speaker.slash.fill"}
+        tone={on ? "chart2" : "muted"}
+        title="Lesson sounds"
+        subtitle="The chime for a right answer and the sound for a wrong one"
+        value={on}
+        onChange={(next) => {
+          setSoundEffectsEnabled(next);
+          // Switched back on: play the chime, so it's clear what the switch is for.
+          if (next) playSound("correct");
+        }}
+      />
     </Group>
   );
 }

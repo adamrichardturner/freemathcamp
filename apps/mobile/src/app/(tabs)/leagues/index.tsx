@@ -5,7 +5,7 @@ import { standing, TierBadge, tierColour, useTimeLeft, ZonePill } from "@/compon
 import { Button, Card, CardHeader, Icon, Screen, Separator, Skeleton, Text } from "@/components/ui";
 import type { League } from "@/lib/api";
 import { useLayout } from "@/lib/layout";
-import { useLeague, useLeagueOptIn } from "@/lib/queries";
+import { keys, useLeague, useLeagueOptIn, useRefreshOnFocus } from "@/lib/queries";
 import { alpha, useTheme } from "@/lib/theme";
 import { usePullToRefresh } from "@/lib/pull-to-refresh";
 
@@ -13,6 +13,8 @@ import { usePullToRefresh } from "@/lib/pull-to-refresh";
 export default function Leagues() {
   const { data, refetch, isError } = useLeague();
   const refreshControl = usePullToRefresh(refetch);
+  // Back from practice (finished or not): the XP it earned is in the table.
+  useRefreshOnFocus(keys.league);
   return (
     <Screen title="Leagues" refreshControl={data ? refreshControl : undefined}>
       <Text muted>Weekly tables of learners at your level. Solve problems, earn XP, move up.</Text>

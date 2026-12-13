@@ -337,6 +337,8 @@ export interface SessionSummary {
   items: { index: number; seed: number; level: 1 | 2 | 3; struggle: number; cleanSolve: boolean; revealed: boolean; wrongAttempts: number; hintsUsed: number; timeMs: number }[];
   brushUp: string[];
   upNext: Recommendation[];
+  /** The dashboard with this session counted. Missing from an API released before it was added. */
+  dashboard?: Dashboard;
 }
 
 export type NotificationCategory = "account" | "progress" | "reminder";

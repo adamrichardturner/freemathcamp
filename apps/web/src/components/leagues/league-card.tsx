@@ -12,7 +12,7 @@ import { standing, TierBadge, tierColour, useTimeLeft, ZonePill } from "./league
 /** The dashboard's league summary: tier, rank and XP this week, the nearest rivals, and the opt-in switch. */
 export function LeagueCard() {
   const { user, verified } = useSession();
-  const { data } = useLeague(verified);
+  const { data } = useLeague(verified, true);
   const optIn = useLeagueOptIn();
   if (!data || !user) return <Skeleton className="h-56 rounded-xl" />;
   const joined = optIn.isPending ? !!optIn.variables : data.optedIn;

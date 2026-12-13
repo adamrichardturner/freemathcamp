@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Loader2, Lock, Trophy, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, Lock, Trophy, Volume2, VolumeX, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useTheme } from "next-themes";
 import Image from "next/image";
@@ -12,6 +12,7 @@ import { LearningModeSwitch } from "@/components/course/learning-mode";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { keys, useLeagueOptIn, useSession } from "@/hooks/queries";
 import { api, type User } from "@/lib/api";
+import { playSound, setSoundEffectsEnabled, useSoundEffects } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
 /**
@@ -28,6 +29,7 @@ const STEPS = [
     address: "courses/foundations",
     title: "See the idea, then practise it",
     text: "Every lesson explains one idea with visuals and worked examples. Practice then adapts to you: harder as you improve, gentler when you're stuck, with a hint whenever you want one.",
+    control: "sound",
   },
   {
     name: "plan",
@@ -198,8 +200,10 @@ export function Onboarding() {
                     <div className="pt-2">
                       {current.control === "mode" ? (
                         <LearningModeSwitch mode={user.learningMode} variant="cards" confirm={false} onPendingChange={setSavingMode} className="gap-2.5 lg:grid-cols-1 [&>button]:p-3 sm:[&>button]:p-3.5" />
-                      ) : (
+                      ) : current.control === "league" ? (
                         <LeagueJoin user={user} />
+                      ) : (
+                        <LessonSounds />
                       )}
                     </div>
                   )}
@@ -292,6 +296,33 @@ function PhoneFrame({ children }: { children: ReactNode }) {
     <div className="absolute top-5 left-1/2 w-60 -translate-x-1/2 rounded-[2.25rem] bg-neutral-900 p-1.5 shadow-2xl ring-1 shadow-primary/25 ring-white/15 dark:shadow-black/60">
       <div className="overflow-hidden rounded-[1.9rem] bg-background">{children}</div>
     </div>
+  );
+}
+
+/** The sounds practice makes when an answer is checked: on unless switched off here or in Settings, per device. */
+function LessonSounds() {
+  const on = useSoundEffects();
+  const Icon = on ? Volume2 : VolumeX;
+  return (
+    <label htmlFor="tour-sounds" className="flex items-center gap-3 rounded-xl border-2 p-3.5 transition-colors has-data-checked:border-primary has-data-checked:bg-primary/[0.06]">
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg transition-colors", on ? "bg-chart-2/15 text-chart-2" : "bg-muted text-muted-foreground")}>
+        <Icon className="size-4.5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Lesson sounds</span>
+        <span className="block text-sm text-muted-foreground">A chime for a right answer and a sound for a wrong one. Change this any time in Settings.</span>
+      </span>
+      <Switch
+        id="tour-sounds"
+        aria-label="Play lesson sounds"
+        checked={on}
+        onCheckedChange={(next) => {
+          setSoundEffectsEnabled(next);
+          // Switched back on: play the chime, so it's clear what the switch is for.
+          if (next) void playSound("correct");
+        }}
+      />
+    </label>
   );
 }
 

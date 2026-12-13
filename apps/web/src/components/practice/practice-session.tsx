@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Reveal } from "@/components/ui/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Visual } from "@/components/visuals/visual";
-import { useInvalidateLearner } from "@/hooks/queries";
+import { useInvalidateLearner, useSessionCompleted } from "@/hooks/queries";
 import { api, ApiError, type AttemptResponse, type PracticeItem, type PracticeMode, type Resolution, type RevealResponse, type SessionSummary, type StartPracticeResponse } from "@/lib/api";
 import { COURSE_ID, exerciseRef } from "@/lib/course";
 import { playSound, preloadSounds } from "@/lib/sound";
@@ -36,12 +36,15 @@ const LEVEL_LABEL = { 1: "Warm-up", 2: "Core", 3: "Stretch" } as const;
 export function PracticeSession({ exerciseId, mode, onExit }: { exerciseId: string; mode: PracticeMode; onExit: () => void }) {
   const ref = exerciseRef(exerciseId)!;
   const invalidate = useInvalidateLearner();
+  const completed = useSessionCompleted();
   const [session, setSession] = useState<StartPracticeResponse | null>(null);
   const [item, setItem] = useState<PracticeItem | null>(null);
   const [state, setState] = useState<ItemState>({ phase: "answering" });
   const [results, setResults] = useState<ItemResult[]>([]);
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [mastery, setMastery] = useState(0);
+  // Problems answered since the learner's data was last refreshed.
+  const unsaved = useRef(false);
 
   const start = useMutation({
     mutationFn: () => api.post<StartPracticeResponse>("/practice", { courseId: COURSE_ID, exerciseId, mode }),
@@ -60,10 +63,24 @@ export function PracticeSession({ exerciseId, mode, onExit }: { exerciseId: stri
     mutationFn: () => api.post<SessionSummary>(`/practice/${session!.sessionId}/complete`),
     onSuccess: (s) => {
       setSummary(s);
-      void invalidate();
+      unsaved.current = false;
+      void completed(s, mode);
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Couldn't save your session."),
   });
+
+  // Every problem answered moves today's count, mastery, XP and the streak on straight away,
+  // whether or not the session is finished. Leaving part-way (the exit button, a link, the
+  // back button) refreshes the learner's data, so the dashboard never shows where things
+  // stood before those problems.
+  useEffect(
+    () => () => {
+      if (!unsaved.current) return;
+      unsaved.current = false;
+      void invalidate();
+    },
+    [invalidate],
+  );
 
   // Start exactly once, even under StrictMode's double effects: a second start
   // would abandon the first session server-side.
@@ -81,6 +98,7 @@ export function PracticeSession({ exerciseId, mode, onExit }: { exerciseId: stri
 
   const onResolved = (correct: boolean, resolution: Resolution, revealedAnswer?: string) => {
     setState({ phase: "resolved", correct, resolution, revealedAnswer });
+    unsaved.current = true;
     setMastery(resolution.mastery.after);
     setResults((r) => [...r, { struggle: resolution.struggle, cleanSolve: resolution.cleanSolve, revealed: !!revealedAnswer }]);
   };
