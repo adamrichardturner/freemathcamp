@@ -270,7 +270,8 @@ export const geometry: Unit = {
         example("Find the volume of a cylinder with radius 3 and height 10.", [["Base area.", r`\pi\cdot3^2 = 9\pi`], ["Times height.", r`90\pi \approx 282.74`]]),
       ],
       generate: (rng, level) => {
-        const l = rng.int(2, 10), w = rng.int(2, 10), h = rng.int(2, 12), rad = rng.int(1, 6);
+        // One side of the box is 6 at most, so the volume is a times-table fact times a single number.
+        const l = rng.int(2, 10), w = rng.int(2, 6), h = rng.int(2, 10), rad = rng.int(1, 6);
         const piTimes = (n: number, d = 1) => (d === 1 || n % d === 0 ? `${n / d === 1 ? "" : n / d}\\pi` : r`\frac{${n / gcd(n, d)}}{${d / gcd(n, d)}}\pi`);
         const shapes: [string, number, Step[]][] = [[`a box measuring $${l} \\times ${w} \\times ${h}$`, l * w * h, [
           step("The volume of a box is length × width × height: the area of the base times the height.", r`V = l\times w\times h`),

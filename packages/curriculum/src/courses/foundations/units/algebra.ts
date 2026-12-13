@@ -80,8 +80,10 @@ export const algebra: Unit = {
         tip("$(-3)^2 = 9$ but $-3^2 = -9$. Brackets protect you."),
       ],
       generate: (rng, level) => {
-        const x = rng.nonZero(level === 1 ? 1 : -6, 6), y = rng.nonZero(-5, 5);
-        const a = rng.int(2, 6), b = rng.nonZero(-7, 7), c = rng.int(1, 5);
+        // Substituting is the skill, so the values stay small: the squared term is 3·5² = 75 at most.
+        const x = rng.nonZero(level === 1 ? 1 : -5, level === 1 ? 6 : 5), y = rng.nonZero(-5, 5);
+        const a = rng.int(2, 6), b = rng.nonZero(-7, 7), c = rng.int(1, 5), q = rng.int(2, 3);
+        const quadratic = poly([[q, "x^2"], [b, "x"]]);
         const twoVars = (t: string) =>
           lines(
             r`${t} &= (${x})^2 + ${times(c, x, y)} - (${y})^2`,
@@ -90,11 +92,11 @@ export const algebra: Unit = {
             r`&= ${x * x + c * x * y - y * y}`,
           );
         const forms: [string, number, string][] = [[linear(a, b), a * x + b, substitute(linear(a, b), [[a, 1], [b, 0]], x).tex]];
-        if (level >= 2) forms.push([r`${a}x^2 ${b < 0 ? "-" : "+"} ${Math.abs(b)}x`, a * x * x + b * x, substitute(r`${a}x^2 ${b < 0 ? "-" : "+"} ${Math.abs(b)}x`, [[a, 2], [b, 1]], x).tex]);
+        if (level >= 2) forms.push([quadratic, q * x * x + b * x, substitute(quadratic, [[q, 2], [b, 1]], x).tex]);
         if (level === 3) forms.push([r`x^2 + ${c}xy - y^2`, x * x + c * x * y - y * y, twoVars(r`x^2 + ${c}xy - y^2`)]);
         const [tex, ans, work] = rng.pick(forms);
         return {
-          prompt: `Evaluate when $x = ${x}${level === 3 ? `,\\ y = ${y}` : ""}$.`,
+          prompt: `Evaluate when $x = ${x}${tex.includes("y") ? `,\\ y = ${y}` : ""}$.`,
           tex,
           answer: numberAnswer(ans),
           hints: ["Substitute with brackets.", "Follow the order of operations."],
@@ -213,15 +215,16 @@ export const algebra: Unit = {
         tip("Always check by substituting back: $7 + 5 = 12$ ✓"),
       ],
       generate: (rng, level) => {
-        const x = rng.int(level === 1 ? 1 : -15, 15), a = rng.int(2, 12);
+        // Multiplying and dividing stay inside the times tables (9 × 12 at most): 12x = 168 tests long division, not the balance idea.
+        const x = rng.int(level === 1 ? 1 : -12, 12), a = rng.int(2, 12), f = rng.int(2, 9);
         const forms: [string, string, string, string][] = [
           [`x + ${a} = ${x + a}`, `Subtract ${a} from both sides.`, r`x + ${a} - ${a} = ${x + a} - ${a}`, `${x} + ${a} = ${x + a}`],
           [`x - ${a} = ${x - a}`, `Add ${a} to both sides.`, r`x - ${a} + ${a} = ${x - a} + ${a}`, `${x} - ${a} = ${x - a}`],
-          [`${a}x = ${a * x}`, `Divide both sides by ${a}.`, r`\frac{${a}x}{${a}} = \frac{${a * x}}{${a}}`, r`${a}\times${paren(x)} = ${a * x}`],
-          [r`\frac{x}{${a}} = ${x}`, `Multiply both sides by ${a}.`, r`\frac{x}{${a}}\times ${a} = ${paren(x)}\times ${a}`, r`\frac{${x * a}}{${a}} = ${x}`],
+          [`${f}x = ${f * x}`, `Divide both sides by ${f}.`, r`\frac{${f}x}{${f}} = \frac{${f * x}}{${f}}`, r`${f}\times${paren(x)} = ${f * x}`],
+          [r`\frac{x}{${f}} = ${x}`, `Multiply both sides by ${f}.`, r`\frac{x}{${f}}\times ${f} = ${paren(x)}\times ${f}`, r`\frac{${x * f}}{${f}} = ${x}`],
         ];
         const [tex, hint, both, check] = rng.pick(forms);
-        const ans = tex.startsWith(r`\frac`) ? x * a : x;
+        const ans = tex.startsWith(r`\frac`) ? x * f : x;
         return {
           prompt: "Solve for $x$.",
           tex,
@@ -252,10 +255,11 @@ export const algebra: Unit = {
         example("Solve $\\frac{x}{2} + 7 = 3$.", [["Subtract 7.", r`\frac{x}{2} = -4`], ["Multiply by 2.", r`x = -8`]]),
       ],
       generate: (rng, level) => {
-        const x = rng.int(-10, 12), a = rng.nonZero(level === 1 ? 2 : -9, 9), b = rng.nonZero(-15, 15);
+        const x = rng.int(-9, 10), a = rng.nonZero(level === 1 ? 2 : -9, 9), b = rng.nonZero(-12, 12);
         if (level === 3 && rng.chance(0.5)) {
           const d = rng.int(2, 5);
-          const xx = d * rng.int(-6, 6);
+          // The right-hand side is a whole number, so clearing the fraction is one multiplication.
+          const xx = d * rng.int(-6, 6) - b;
           return {
             prompt: "Solve for $x$.",
             tex: r`\frac{x${signed(b)}}{${d}} = ${texFrac(xx + b, d)}`,
@@ -299,14 +303,15 @@ export const algebra: Unit = {
       generate: (rng, level) => {
         const x = rng.int(-8, 10);
         let a = rng.nonZero(-7, 9), c = rng.nonZero(-7, 9);
-        while (a === c) c = rng.nonZero(-7, 9);
+        // Collecting the x terms leaves a single-digit coefficient, so the last step is a times-table division (never 15x = 135).
+        while (a === c || Math.abs(a - c) > 9) c = rng.nonZero(-7, 9);
         const b = rng.int(-12, 12);
         const d = a * x + b - c * x;
         if (level >= 2) {
           const k = rng.int(2, 4);
           const p = rng.nonZero(-6, 6);
           // With equal x-coefficients both sides would be the same line: true for every x.
-          while (c === k) c = rng.nonZero(-7, 9);
+          while (c === k || Math.abs(k - c) > 9) c = rng.nonZero(-7, 9);
           const rhsConst = k * (x + p) - c * x;
           return {
             prompt: "Solve for $x$.",

@@ -72,7 +72,8 @@ export const integers: Unit = {
         tip("Same signs: add the sizes, keep the sign. Different signs: subtract the sizes, take the sign of the bigger one."),
       ],
       generate: (rng, level) => {
-        const m = level === 1 ? 10 : level === 2 ? 25 : 80;
+        // The signs are the lesson; past 40 the two-digit adding takes over.
+        const m = level === 1 ? 10 : level === 2 ? 20 : 40;
         const a = rng.nonZero(-m, m), b = rng.nonZero(-m, m);
         const sub = rng.chance(level === 1 ? 0.3 : 0.5);
         const tex = `${a} ${sub ? "-" : "+"} ${paren(b)}`;
@@ -106,7 +107,9 @@ export const integers: Unit = {
         tip("Count the negatives: an **even** count gives a positive result, an **odd** count gives a negative."),
       ],
       generate: (rng, level) => {
-        const a = rng.nonZero(-12, 12), b = rng.nonZero(-12, 12);
+        // Three factors are about counting the signs, so the sizes stay small enough to multiply at a glance.
+        const most = level === 3 ? 6 : 12;
+        const a = rng.nonZero(-most, most), b = rng.nonZero(-most, most);
         if (level === 3) {
           const c = rng.nonZero(-5, 5);
           const negs = [a, b, c].filter((x) => x < 0).length;

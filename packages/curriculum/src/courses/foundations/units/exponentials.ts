@@ -31,16 +31,17 @@ export const exponentials: Unit = {
         const a = rng.int(2, 20) * 50, p = rng.pick([2, 3, 5, 8, 10, 12, 15, 20]), t = rng.int(2, level === 1 ? 3 : 8);
         const grow = rng.chance(0.6);
         if (level === 1) {
-          const b = rng.int(2, 3);
+          // A single-digit multiplier on a power worth knowing: 8·3³ = 216 at most (or a power of 10).
+          const b = rng.pick([2, 3, 10]), c = rng.int(2, 8);
           return {
-            prompt: `If $f(x) = ${a / 50}\\cdot${b}^x$, find $f(${t})$.`,
+            prompt: `If $f(x) = ${c}\\cdot${b}^x$, find $f(${t})$.`,
             calculator: false,
-            answer: numberAnswer((a / 50) * b ** t),
+            answer: numberAnswer(c * b ** t),
             hints: [`Work out $${b}^{${t}}$ first.`],
             solution: [
-              step(`Substitute $x = ${t}$.`, r`f(${t}) = ${a / 50}\cdot${b}^{${t}}`),
-              step(`The power comes before the multiplication: $${b}^{${t}} = ${Array(t).fill(b).join("\\times")} = ${b ** t}$.`, r`f(${t}) = ${a / 50}\cdot${b ** t}`),
-              step("Multiply.", r`f(${t}) = ${(a / 50) * b ** t}`),
+              step(`Substitute $x = ${t}$.`, r`f(${t}) = ${c}\cdot${b}^{${t}}`),
+              step(`The power comes before the multiplication: $${b}^{${t}} = ${Array(t).fill(b).join("\\times")} = ${b ** t}$.`, r`f(${t}) = ${c}\cdot${b ** t}`),
+              step("Multiply.", r`f(${t}) = ${c * b ** t}`),
             ],
           };
         }
@@ -308,7 +309,8 @@ export const exponentials: Unit = {
         tip("Doubling time for growth rate $r$: $t = \\frac{\\ln 2}{\\ln(1 + r)}$."),
       ],
       generate: (rng, level) => {
-        const b = rng.pick([2, 3, 5]), k = rng.int(1, 4), x = rng.int(-2, 4);
+        // By hand, the right side is a power a learner can recognise: up to 2⁸ = 256, 3⁵ = 243 or 5⁴ = 625.
+        const b = rng.pick([2, 3, 5]), k = rng.int(1, 4), x = rng.int(-2, level <= 2 ? Math.min(4, (b === 2 ? 8 : b === 3 ? 5 : 4) - k) : 4);
         if (level <= 2) {
           const exp = x + k;
           return {

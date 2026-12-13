@@ -45,7 +45,7 @@ export const calculusReady: Unit = {
         key("$f'(x) = \\displaystyle\\lim_{h \\to 0} \\frac{f(x + h) - f(x)}{h}$ is the definition of the derivative. Every calculus course starts here."),
       ],
       generate: (rng, level) => {
-        const a = level === 1 ? 1 : rng.nonZero(-3, 3), b = level === 1 ? 0 : rng.int(-5, 5), c = rng.int(-6, 6);
+        const a = level === 1 ? 1 : rng.nonZero(level === 2 ? -2 : -3, level === 2 ? 2 : 3), b = level === 1 ? 0 : rng.int(-5, 5), c = rng.int(-6, 6);
         const f = quadratic(a, b, c);
         if (level === 3) {
           const correct = poly([[2 * a, "x"], [a, "h"], [b, ""]]);
@@ -69,7 +69,8 @@ export const calculusReady: Unit = {
             ],
           };
         }
-        const x0 = rng.int(-3, 4), h = rng.pick([1, 2, 0.5, 0.1]);
+        // With a full quadratic the step is a whole number: three terms at 4.1 is arithmetic, not calculus.
+        const x0 = rng.int(-3, level === 1 ? 4 : 3), h = rng.pick(level === 1 ? [1, 2, 0.5, 0.1] : [1, 2]);
         const fx = (x: number) => a * x * x + b * x + c;
         const terms: [number, number][] = [[a, 2], [b, 1], [c, 0]];
         const value = round(a * (2 * x0 + h) + b, 8);

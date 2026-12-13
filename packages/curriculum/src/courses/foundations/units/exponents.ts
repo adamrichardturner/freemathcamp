@@ -39,7 +39,9 @@ export const exponents: Unit = {
         // Level 1 sticks to powers small enough to work out by hand: squares, cubes and a few higher powers.
         const easy: [number, number][] = [...range(2, 15).map((x) => [x, 2] as [number, number]), ...range(2, 6).map((x) => [x, 3] as [number, number]), [2, 4], [3, 4], [2, 5], [2, 6], [10, 3], [10, 4]];
         // Past level 1 the base can be negative; 0 and ±1 are left out because their powers are no work at all.
-        const [b, n] = level === 1 ? rng.pick(easy) : [rng.pick([...range(-6, -2), ...range(2, 9)]), rng.int(2, 4)];
+        // Nothing runs past 4⁴ = 256: 9⁴ is the same idea with more multiplying.
+        const harder = [...range(-6, -2), ...range(2, 9)].flatMap((x) => range(2, 4).filter((k) => Math.abs(x) ** k <= 256).map((k) => [x, k] as [number, number]));
+        const [b, n] = rng.pick(level === 1 ? easy : harder);
         if (level === 3 && rng.chance(0.5)) {
           const base = rng.int(2, 9), sq = base * base;
           const unbracketed = step(`In $-${base}^2$ the power belongs only to the $${base}$: square it first, then make it negative.`, r`-${base}^2 = -(${base}\times${base}) = -${sq}`);
@@ -134,7 +136,8 @@ export const exponents: Unit = {
         warn("A negative exponent makes a **reciprocal**, not a negative number: $3^{-2} = \\frac19$, not $-9$."),
       ],
       generate: (rng, level) => {
-        const b = rng.int(2, level === 1 ? 5 : 10), n = rng.int(1, 3);
+        // The power underneath stays at 125 or less (or is a power of 10), so the reciprocal is the work, not the cube.
+        const [b, n] = rng.pick(range(2, level === 1 ? 5 : 10).flatMap((x) => range(1, 3).filter((k) => x ** k <= 125 || x === 10).map((k) => [x, k] as [number, number])));
         if (level === 1 && rng.chance(0.4))
         {
           const z = rng.int(2, 999);
@@ -150,7 +153,7 @@ export const exponents: Unit = {
           };
         }
         if (level === 3) {
-          const p = rng.int(1, 3);
+          const p = n;
           return {
             prompt: "Evaluate.",
             tex: r`\left(\frac{1}{${b}}\right)^{-${p}}`,
@@ -194,7 +197,8 @@ export const exponents: Unit = {
         warn("$\\sqrt{9} = 3$, not $\\pm 3$. The symbol means the **principal** (non-negative) root. The equation $x^2 = 9$ has two solutions, $\\pm3$."),
       ],
       generate: (rng, level) => {
-        const s = rng.int(level === 1 ? 1 : 2, level === 1 ? 15 : 20);
+        // Squares a learner is expected to know: to 12² at first, to 15² later.
+        const s = rng.int(level === 1 ? 1 : 2, level === 1 ? 12 : 15);
         if (level === 1 && rng.chance(0.4))
           return {
             prompt: `A square has an area of $${s * s}$ square units. How long is each side?`,
@@ -206,6 +210,8 @@ export const exponents: Unit = {
             ],
           };
         if (level >= 2 && rng.chance(0.5)) {
+          // Between two neighbouring squares from the times tables (13² at most), not 20² and 21².
+          const s = rng.int(2, level === 2 ? 9 : 12);
           const n = rng.int(s * s + 1, (s + 1) ** 2 - 1);
           return {
             prompt: `$\\sqrt{${n}}$ lies between which two consecutive whole numbers? Enter the **smaller** one.`,
@@ -247,12 +253,14 @@ export const exponents: Unit = {
         warn("$\\sqrt{a+b} \\neq \\sqrt a + \\sqrt b$. Check: $\\sqrt{9+16} = 5$, but $3 + 4 = 7$."),
       ],
       generate: (rng, level) => {
-        const inside = rng.pick([2, 3, 5, 6, 7, 10, 11]);
-        const out = rng.int(2, level === 1 ? 5 : 9);
+        // The number under the root has a ceiling (150, then 250), so its square factor is one that can be spotted: 4, 9, 16, 25, 36…
+        const limit = level === 1 ? 150 : level === 2 ? 250 : 200;
+        const options = [2, 3, 5, 6, 7, 10, 11].flatMap((i) => range(2, level === 1 ? 5 : 10).filter((o) => o * o * i <= limit).map((o) => [o, i] as [number, number]));
+        const [out, inside] = rng.pick(options);
         const n = out * out * inside;
         const correct = `$${texRoot(out, inside)}$`;
         if (level === 3) {
-          const o2 = rng.int(2, 6);
+          const o2 = rng.pick(options.filter(([o, i]) => i === inside && o !== out))[0];
           const total = out + o2;
           return {
             prompt: "Simplify. (You can type answers like 5sqrt(3).)",
@@ -295,9 +303,10 @@ export const exponents: Unit = {
         example("Compute $(3\\times10^5)(4\\times10^3)$.", [["Multiply the numbers, add the exponents.", r`12\times10^{8}`], ["Re-normalise.", r`1.2\times10^{9}`]]),
       ],
       generate: (rng, level) => {
-        const a = rng.int(11, 99) / 10, n = level === 1 ? rng.int(2, 6) : rng.int(-7, 9) || 3;
+        // In a product the number parts are single digits, so whether they pass 10 is a times-table fact, not 6.6 × 4.9.
+        const a = level === 3 ? rng.int(2, 9) : rng.int(11, 99) / 10, n = level === 1 ? rng.int(2, 6) : rng.int(-7, 9) || 3;
         if (level === 3) {
-          const b = rng.int(11, 49) / 10, m = rng.int(-5, 6);
+          const b = rng.int(2, 9), m = rng.int(-5, 6);
           let prod = Math.round(a * b * 1000) / 1000, e = n + m;
           const raw = prod;
           if (prod >= 10) {
@@ -356,10 +365,13 @@ export const exponents: Unit = {
       generate: (rng, level) => {
         // Level 1 picks evenly from every root a learner can spot: square roots to 15², cube roots to 6³ and two fourth roots.
         const simple: [number, number][] = [...range(2, 15).map((x) => [2, x] as [number, number]), ...range(2, 6).map((x) => [3, x] as [number, number]), [4, 2], [4, 3]];
-        const hardRoot = rng.pick([2, 3, 4]);
-        const [root, base] = level === 1 ? rng.pick(simple) : [hardRoot, rng.int(2, hardRoot === 2 ? 9 : hardRoot === 3 ? 5 : 3)];
-        // Numerators that don't cancel with the root, so the exponent is already in lowest terms.
-        const m = level === 1 ? 1 : rng.pick([1, 2, 3].filter((k) => k % root !== 0));
+        // Past level 1: square roots to 9², cube roots to 5³ and fourth roots to 3⁴, with a numerator that doesn't cancel
+        // with the root (so the exponent is in lowest terms) and an answer of 125 at most: 25^{3/2}, never 81^{3/2} = 729.
+        const harder = ([[2, 9], [3, 5], [4, 3]] as const).flatMap(([rt, top]) =>
+          range(2, top).flatMap((x) => [1, 2, 3].filter((k) => k % rt !== 0 && x ** k <= 125).map((k) => [rt, x, k] as [number, number, number])),
+        );
+        const easy = rng.pick(simple);
+        const [root, base, m]: [number, number, number] = level === 1 ? [easy[0], easy[1], 1] : rng.pick(harder);
         const neg = level === 3 && rng.chance(0.5);
         const result = base ** (m * (neg ? -1 : 1));
         return {
