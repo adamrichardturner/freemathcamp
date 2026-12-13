@@ -1,5 +1,11 @@
 # @fmc/api
 
+## 0.4.0
+
+### Minor Changes
+
+- [#53](https://github.com/adamrichardturner/freemathcamp/pull/53) [`e492fa4`](https://github.com/adamrichardturner/freemathcamp/commit/e492fa47bbb834da5be0055ef8c71dfa9cfc370e) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - The dashboard and the Learn tab now show where you stand the moment you come back from a lesson or a batch of reviews, with today's plan, your daily goal and your streak up to date and no need to refresh. The welcome tour and Settings have a new Lesson sounds switch that turns the chime for a right answer and the sound for a wrong one on or off.
+
 ## 0.3.1
 
 ### Patch Changes
