@@ -106,10 +106,11 @@ export const decimals: Unit = {
         rule("Dividing by a decimal", r`\frac{4.8}{0.06} = \frac{480}{6} = 80`, "Multiply top and bottom by the same power of 10."),
       ],
       generate: (rng, level) => {
-        const a = rng.int(11, level === 1 ? 99 : 999) / 10, b = rng.int(11, 99) / (level === 3 ? 100 : 10);
         const op = rng.pick(level === 1 ? (["+", "-"] as const) : (["+", "-", "×", "÷"] as const));
         if (op === "÷") {
-          const q = rng.int(2, 40);
+          // Shifting the points leaves a one-digit divisor (4.8 ÷ 0.06 becomes 480 ÷ 6), so the shift is the only new step.
+          const b = rng.int(2, 9) / (level === 3 ? 100 : 10);
+          const q = rng.int(2, 12) * (level === 3 ? rng.pick([1, 10]) : 1);
           return {
             prompt: "Compute.",
             tex: r`${round(b * q, 4)} \div ${b}`,
@@ -125,6 +126,14 @@ export const decimals: Unit = {
             ],
           };
         }
+        // To multiply, one factor has a single digit that counts and the other at most two: the product is a short one, and placing the point is the work.
+        // To add or subtract, the two numbers have different numbers of decimal places from level 2, so the points have to be lined up.
+        const [p, q] =
+          op === "×"
+            ? [rng.int(2, level === 3 ? 49 : 25) / (level === 3 ? rng.pick([10, 100]) : 10), rng.int(2, 9) / (level === 3 ? rng.pick([10, 100]) : 10)]
+            : [rng.int(11, level === 1 ? 99 : 499) / 10, rng.int(11, level === 1 ? 99 : 999) / (level === 1 ? 10 : 100)];
+        // The smaller is taken from the larger, so the answer is never negative.
+        const [a, b] = op === "-" ? [Math.max(p, q), Math.min(p, q)] : [p, q];
         const ans = op === "+" ? a + b : op === "-" ? a - b : a * b;
         return {
           prompt: "Compute.",
@@ -153,9 +162,11 @@ export const decimals: Unit = {
       ],
       generate: (rng, level) => {
         // Denominators made of 2s and 5s only, so every fraction is a decimal that stops.
-        const denominators = level === 1 ? [2, 4, 5, 10] : level === 2 ? [20, 25, 50] : [8, 16, 40];
+        const denominators = level === 1 ? [2, 4, 5, 10] : level === 2 ? [20, 25, 50] : [8];
         const pairs = denominators.flatMap((den) => range(1, den - 1).filter((top) => gcd(top, den) === 1).map((top) => [top, den] as [number, number]));
-        const [n, d] = rng.pick(pairs);
+        // The top level has the eighths (37.5%) and amounts bigger than one whole (7/4 = 175%), which percentage increases lean on next.
+        const overOne = [2, 4, 5, 10].flatMap((den) => range(den + 1, 3 * den - 1).filter((top) => gcd(top, den) === 1).map((top) => [top, den] as [number, number]));
+        const [n, d] = level === 3 && rng.chance(0.6) ? rng.pick(overOne) : rng.pick(pairs);
         const pct = round((n / d) * 100, 4);
         const mode = rng.int(0, 2);
         // The smallest power of ten the denominator divides (every denominator here is made of 2s and 5s).
@@ -164,7 +175,7 @@ export const decimals: Unit = {
           return {
             prompt: `Write $\\frac{${n}}{${d}}$ as a percentage.`,
             answer: numberAnswer(pct, { unit: "%" }),
-            solutionVisual: Number.isInteger(pct) ? { type: "percentGrid", percent: pct } : undefined,
+            solutionVisual: Number.isInteger(pct) && pct <= 100 ? { type: "percentGrid", percent: pct } : undefined,
             inputHint: "e.g. 35%",
             hints: [`Divide ${n} by ${d}.`, "Multiply the decimal by 100."],
             solution:
@@ -220,20 +231,28 @@ export const decimals: Unit = {
         example("$30\\%$ of a number is $24$. What's the number?", [["Set up the equation.", r`0.3x = 24`], ["Divide.", r`x = 80`]]),
       ],
       generate: (rng, level) => {
-        const p = rng.pick(level === 1 ? [10, 20, 25, 50, 75] : [5, 15, 30, 35, 40, 60, 12, 45]);
-        const x = rng.int(2, 20) * (level === 1 ? 4 : 20);
+        // Working backwards uses percentages with a short route to 100% (30% → 10% → 100%), and every step is a whole number.
+        const backwards = level === 3 && rng.chance(0.6);
+        const p = rng.pick(backwards ? [5, 10, 15, 20, 25, 30, 40, 50, 60, 75] : level === 1 ? [10, 20, 25, 50, 75] : [5, 15, 30, 35, 40, 60, 12, 45]);
+        // Level 1 answers are whole: quarters of a multiple of 4, tenths of a multiple of 10. After that the amounts are multiples of 20, up to 200.
+        const x = level === 1 ? (p % 25 === 0 ? rng.int(2, 20) * 4 : rng.int(1, 12) * 10) : rng.int(2, 10) * 20;
         const part = (p * x) / 100; // not (p / 100) * x, which leaves float noise like 28.799999999999997
-        if (level === 3 && rng.chance(0.6))
+        if (backwards) {
+          // The biggest percentage that divides both p% and 100%: 10% for 30%, 25% for 75%.
+          const g = gcd(p, 100);
+          const unit = part / (p / g);
           return {
             prompt: `$${p}\\%$ of a number is $${part}$. What is the number?`,
             answer: numberAnswer(x),
-            hints: [`Write it as $${p / 100}x = ${part}$.`, `Divide ${part} by ${p / 100}.`],
+            hints: [p === g ? `$${p}\\%$ fits into $100\\%$ exactly $${100 / p}$ times.` : `Find $${g}\\%$ first: divide $${part}$ by $${p / g}$.`, "Then multiply up to $100\\%$, the whole number."],
             solution: [
-              step(`Call the number $x$. $${p}\\%$ of it is $${part}$.`, r`\frac{${p}}{100}\times x = ${part}`),
-              step(`So $${p}$ lots of $1\\%$ make $${part}$. Find $1\\%$ by dividing by $${p}$.`, r`1\% = ${part} \div ${p} = ${num(part / p)}`),
-              step("The whole number is $100\\%$, so multiply by $100$.", r`x = ${num(part / p)}\times 100 = ${x}`),
+              step(`Call the number $x$. $${p}\\%$ of it is $${part}$.`, r`${p}\%\text{ of }x = ${part}`),
+              ...(p === g ? [] : [step(`$${p}\\%$ is $${p / g}$ lots of $${g}\\%$, so divide by $${p / g}$ to find $${g}\\%$.`, r`${g}\% = ${part} \div ${p / g} = ${unit}`)]),
+              step(`The whole number is $100\\%$, which is $${100 / g}$ lots of $${g}\\%$.`, r`x = ${unit}\times ${100 / g} = ${x}`),
+              step(`Check: $${p}\\%$ of $${x}$ is $${part}$.`, r`\frac{${p}}{100}\times${x} = ${part}`),
             ],
           };
+        }
         return {
           prompt: `Find $${p}\\%$ of $${x}$.`,
           answer: numberAnswer(part),
@@ -266,7 +285,8 @@ export const decimals: Unit = {
         warn("A 50% rise followed by a 50% fall does **not** return to the start: $1.5 \\times 0.5 = 0.75$."),
       ],
       generate: (rng, level) => {
-        const orig = rng.int(2, 30) * 10, p = rng.pick([5, 10, 15, 20, 25, 30, 40, 60]);
+        // Multiples of 20 up to 200, so every change is a whole number and the division back is a short one.
+        const orig = rng.int(1, 10) * 20, p = rng.pick(level === 1 ? [10, 20, 25, 50] : [5, 10, 15, 20, 25, 30, 40, 60]);
         const up = rng.chance(0.5);
         const next = round(orig * (1 + (up ? p : -p) / 100), 4);
         if (level >= 2 && rng.chance(0.5))

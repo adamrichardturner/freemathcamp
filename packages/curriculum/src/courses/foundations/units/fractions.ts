@@ -1,15 +1,22 @@
 import { example, key, math, multipleChoice, numberAnswer, rule, step, text, tip, visual, warn } from "../../../core/builders";
-import { gcd, lcm, reduce, texFrac } from "../../../core/math";
+import { gcd, lcm, range, reduce, texFrac } from "../../../core/math";
 import type { Rng } from "../../../core/rng";
 import type { Level, Unit } from "../../../core/types";
 import { fracTex, simplifyStep } from "../../../core/working";
 
 const r = String.raw;
 
+/** The largest denominator at each level. Twelve is the ceiling: past it the common denominators outgrow the times tables. */
+const LARGEST_DENOMINATOR = { 1: 8, 2: 10, 3: 12 } as const;
+
 const properFraction = (rng: Rng, level: Level): [number, number] => {
-  const d = rng.int(2, level === 1 ? 8 : level === 2 ? 12 : 20);
+  const d = rng.int(2, LARGEST_DENOMINATOR[level]);
   return [rng.int(1, d - 1), d];
 };
+
+/** Proper fractions whose decimal comes from scaling to tenths, hundredths or thousandths, never from a long division. */
+const decimalFriendly = (denominators: number[]) => denominators.flatMap((d) => range(1, d - 1).map((n) => [n, d] as [number, number]));
+const DECIMAL_FRIENDLY = { 1: decimalFriendly([2, 4, 5, 10]), 2: decimalFriendly([4, 5, 8, 10, 20]), 3: decimalFriendly([8, 20, 25]) };
 
 const fracHint = "Type a fraction like 3/4";
 
@@ -38,8 +45,11 @@ export const fractions: Unit = {
         key("A fraction is also a division: $\\frac{3}{4} = 3 \\div 4 = 0.75$."),
       ],
       generate: (rng, level) => {
-        const [n, d] = properFraction(rng, level);
-        if (rng.chance(0.5))
+        const asDecimal = rng.chance(0.5);
+        const [n, d] = asDecimal ? rng.pick(DECIMAL_FRIENDLY[level]) : properFraction(rng, level);
+        // Hundredths are exact; eighths run to a third place, so those may be rounded.
+        const exact = Number.isInteger((n / d) * 100);
+        if (!asDecimal)
           return {
             prompt: "What fraction of the circle is shaded?",
             visual: { type: "fractionCircle", numerator: n, denominator: d },
@@ -53,9 +63,7 @@ export const fractions: Unit = {
             ],
           };
         return {
-          prompt: `The number line from $0$ to $1$ is cut into $${d}$ equal parts. Write $\\frac{${n}}{${d}}$ as a decimal (to 2 d.p.).`,
-          // Dividing by a single digit is short division; by 11 or more it is only hand work when the decimal stops.
-          calculator: d / gcd(n, d) > 10 && 10000 % (d / gcd(n, d)) !== 0,
+          prompt: `The number line from $0$ to $1$ is cut into $${d}$ equal parts. Write $\\frac{${n}}{${d}}$ as a decimal${exact ? "" : " (to 2 d.p.)"}.`,
           visual: { type: "numberLine", min: 0, max: 1, step: 1 / d },
           answer: numberAnswer(n / d, { tolerance: 0.006, form: "decimal" }),
           inputHint: "e.g. 0.38",
@@ -63,7 +71,7 @@ export const fractions: Unit = {
           solution: [
             step(`The line from $0$ to $1$ is cut into $${d}$ equal steps, each worth $\\frac{1}{${d}}$. The point $\\frac{${n}}{${d}}$ is $${n}$ step${n === 1 ? "" : "s"} along from $0$.`),
             step("To find its decimal value, divide the numerator by the denominator.", r`\frac{${n}}{${d}} = ${n} \div ${d} = ${Number.isInteger(((n / d) * 1e4)) ? n / d : r`${(n / d).toFixed(4)}\dots`}`),
-            step(`Round to 2 decimal places.`, r`\frac{${n}}{${d}} \approx ${(n / d).toFixed(2)}`),
+            ...(exact ? [] : [step(`Round to 2 decimal places.`, r`\frac{${n}}{${d}} \approx ${(n / d).toFixed(2)}`)]),
           ],
         };
       },
@@ -87,7 +95,8 @@ export const fractions: Unit = {
       generate: (rng, level) => {
         const [n0, d0] = properFraction(rng, level);
         const [n, d] = reduce(n0, d0);
-        const k = rng.int(2, level === 3 ? 12 : 6);
+        // The multiplier stays in the times tables, so the common factor can be spotted, not hunted for.
+        const k = rng.int(2, level === 1 ? 5 : level === 2 ? 6 : 8);
         if (rng.chance(0.6))
           return {
             prompt: "Simplify fully.",
@@ -171,11 +180,15 @@ export const fractions: Unit = {
         warn("Never add denominators: $\\frac{1}{2} + \\frac{1}{3} \\neq \\frac{2}{5}$."),
       ],
       generate: (rng, level) => {
-        const [a, b] = properFraction(rng, level);
+        let [a, b] = properFraction(rng, level);
         let [c, d] = properFraction(rng, level);
         const sub = rng.chance(0.4);
+        // The common denominator has a ceiling too (7ths with 8ths is the hardest pairing, at the top level).
+        const largestCommon = level === 1 ? 24 : level === 2 ? 40 : 72;
         // Taking a fraction from itself leaves nothing to work out.
-        while (sub && a * d === b * c) [c, d] = properFraction(rng, level);
+        while (lcm(b, d) > largestCommon || (sub && a * d === b * c)) [c, d] = properFraction(rng, level);
+        // Below the top level the smaller fraction is taken from the larger, so the answer is never negative.
+        if (sub && level < 3 && a * d < b * c) [a, b, c, d] = [c, d, a, b];
         const L = lcm(b, d);
         const top = sub ? a * (L / b) - c * (L / d) : a * (L / b) + c * (L / d);
         return {
@@ -285,9 +298,11 @@ export const fractions: Unit = {
         example("Write $\\frac{17}{5}$ as a mixed number.", ["$17 \\div 5 = 3$ remainder $2$.", ["The quotient is the whole part, the remainder the new numerator.", r`3\tfrac{2}{5}`]]),
       ],
       generate: (rng, level) => {
-        const d = rng.int(2, level === 1 ? 6 : 12), n = rng.int(1, d - 1), w = rng.int(1, level === 3 ? 12 : 5);
-        if (level === 3 && rng.chance(0.5)) {
-          const d2 = rng.int(2, 6), n2 = rng.int(1, d2 - 1), w2 = rng.int(1, 4);
+        // A product keeps both mixed numbers small (2 1/3 × 1 1/2), so converting them is the work, not multiplying 83 by 13.
+        const product = level === 3 && rng.chance(0.5);
+        const d = rng.int(2, product ? 5 : level === 1 ? 6 : 12), n = rng.int(1, d - 1), w = rng.int(1, product ? 3 : level === 3 ? 9 : 5);
+        if (product) {
+          const d2 = rng.int(2, 4), n2 = rng.int(1, d2 - 1), w2 = rng.int(1, 3);
           const val = (w + n / d) * (w2 + n2 / d2);
           const [p, q] = reduce((w * d + n) * (w2 * d2 + n2), d * d2);
           return {

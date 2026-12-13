@@ -71,12 +71,37 @@ export const arithmetic: Unit = {
         tip("Check a subtraction by adding back: if $834 - 356 = 478$, then $478 + 356$ should give $834$."),
       ],
       generate: (rng, level) => {
-        const max = level === 1 ? 99 : level === 2 ? 999 : 9999;
+        // Three digits is as far as the regrouping idea goes: a fourth column is the same step again.
+        const max = level === 1 ? 99 : 999;
         const a = rng.int(Math.ceil(max / 10), max);
         const b = rng.int(Math.ceil(max / 10), max);
         const add = rng.chance(0.5);
         const [x, y] = add ? [a, b] : [Math.max(a, b), Math.min(a, b)];
         const ans = add ? x + y : x - y;
+        // Half the time the top level turns the sum around: find the number that was added or taken away.
+        if (level === 3 && a !== b && rng.chance(0.5)) {
+          const missing = Math.abs(a - b);
+          const [big, small] = [Math.max(a, b), Math.min(a, b)];
+          return {
+            prompt: "Find the missing number.",
+            tex: add ? r`${small} + \square = ${big}` : r`${big} - \square = ${small}`,
+            answer: numberAnswer(missing),
+            hints: [
+              add ? "Adding and subtracting undo each other: take the number you know away from the total." : "The missing number is the gap between the two numbers you can see.",
+              `Work out $${big} - ${small}$.`,
+            ],
+            solution: [
+              step(
+                add
+                  ? `Something was added to $${small}$ to make $${big}$. Subtraction undoes addition, so take $${small}$ away from $${big}$.`
+                  : `Something was taken from $${big}$ to leave $${small}$. That something is the difference between them.`,
+                r`\square = ${big} - ${small}`,
+              ),
+              ...columnSubtraction(big, small),
+              step("Check by putting it back in.", add ? `${small} + ${missing} = ${big}` : `${big} - ${missing} = ${small}`),
+            ],
+          };
+        }
         return {
           prompt: "Compute.",
           tex: `${x} ${add ? "+" : "-"} ${y}`,
@@ -104,7 +129,8 @@ export const arithmetic: Unit = {
         example("Compute $36 \\times 7$.", [["Split $36$ into $30 + 6$.", r`36\times7 = 30\times7 + 6\times7`], ["Add the partial products.", r`210 + 42 = 252`]]),
       ],
       generate: (rng, level) => {
-        const [a, b] = level === 1 ? [rng.int(2, 12), rng.int(2, 12)] : level === 2 ? [rng.int(13, 99), rng.int(3, 9)] : [rng.int(12, 99), rng.int(12, 99)];
+        // Two digits by two digits stays small enough that the partial products are the work, not adding them up.
+        const [a, b] = level === 1 ? [rng.int(2, 12), rng.int(2, 12)] : level === 2 ? [rng.int(13, 60), rng.int(3, 9)] : [rng.int(12, 39), rng.int(11, 25)];
         return {
           prompt: "Compute the product.",
           tex: r`${a} \times ${b}`,
@@ -133,8 +159,9 @@ export const arithmetic: Unit = {
         warn("You can never divide by zero — no number of empty groups can make a non-zero total."),
       ],
       generate: (rng, level) => {
-        const d = rng.int(2, level === 1 ? 9 : 12);
-        const q = rng.int(level === 1 ? 2 : 11, level === 1 ? 12 : level === 2 ? 40 : 150);
+        // Dividends stay under about 400: a chunk or two of the divisor, never a long division.
+        const d = rng.int(level === 3 ? 3 : 2, level === 3 ? 12 : 9);
+        const q = rng.int(level === 1 ? 2 : 11, level === 1 ? 12 : 30);
         if (level === 3 || rng.chance(0.3)) {
           const rem = rng.int(1, d - 1);
           const n = d * q + rem;
@@ -182,15 +209,17 @@ export const arithmetic: Unit = {
       generate: (rng, level) => {
         const a = rng.int(2, 9), b = rng.int(2, 9), c = rng.int(2, 9), d = rng.int(1, 9);
         type Form = [string, number, string[], [string, string][]];
-        const s = a + d, t = d + c;
+        // A bracket that gets squared adds up to 10 at most, so the square is one the learner knows.
+        const e = rng.int(1, Math.max(1, 10 - a)), s = a + e;
+        const u = rng.int(1, 4), v = rng.int(2, 5), t = u + v, w = rng.int(2, 3);
         const forms: Form[] = [
           [`${a} + ${b} \\times ${c}`, a + b * c, [`Multiply first: ${b} × ${c} = ${b * c}.`, `Then add ${a}.`], [
             [`No brackets or powers. Multiply before adding: $${b}\\times${c} = ${b * c}$.`, `${a} + ${b * c}`],
             ["Then add.", `${a + b * c}`],
           ]],
-          [`(${a} + ${b}) \\times ${c}`, (a + b) * c, [`Brackets first: ${a} + ${b} = ${a + b}.`], [
-            [`Brackets first: $${a} + ${b} = ${a + b}$.`, r`${a + b} \times ${c}`],
-            ["Then multiply.", `${(a + b) * c}`],
+          [`(${a} + ${e}) \\times ${c}`, s * c, [`Brackets first: ${a} + ${e} = ${s}.`], [
+            [`Brackets first: $${a} + ${e} = ${s}$.`, r`${s} \times ${c}`],
+            ["Then multiply.", `${s * c}`],
           ]],
           [`${a * c} \\div ${c} + ${b} \\times ${d}`, a + b * d, ["Do both × and ÷ before adding."], [
             [`Division and multiplication come before addition: $${a * c}\\div${c} = ${a}$ and $${b}\\times${d} = ${b * d}$.`, `${a} + ${b * d}`],
@@ -204,18 +233,19 @@ export const arithmetic: Unit = {
               ["Addition and subtraction share a rank, so go left to right.", `${a + b * b} - ${d}`],
               ["Subtract.", `${a + b * b - d}`],
             ]],
-            [`(${a} + ${d})^2 \\div ${s}`, s, [`Brackets: ${s}. Square it, then divide.`], [
-              [`Brackets first: $${a} + ${d} = ${s}$.`, r`${s}^2 \div ${s}`],
+            [`(${a} + ${e})^2 \\div ${s}`, s, [`Brackets: ${s}. Square it, then divide.`], [
+              [`Brackets first: $${a} + ${e} = ${s}$.`, r`${s}^2 \div ${s}`],
               [`Then the exponent: $${s}^2 = ${s * s}$.`, r`${s * s} \div ${s}`],
               ["Divide.", `${s}`],
             ]],
           );
         if (level === 3)
-          forms.push([`${a * b * 2} \\div ${a} \\times ${c} - (${d} + ${c})^2`, b * 2 * c - t ** 2, ["Brackets and exponent first.", "Then ÷ and × left to right."], [
-            [`Brackets first: $${d} + ${c} = ${t}$.`, r`${a * b * 2} \div ${a} \times ${c} - ${t}^2`],
-            [`Exponent: $${t}^2 = ${t * t}$.`, r`${a * b * 2} \div ${a} \times ${c} - ${t * t}`],
-            [`Divide and multiply from left to right: $${a * b * 2}\\div${a} = ${2 * b}$, then $${2 * b}\\times${c} = ${2 * b * c}$.`, `${2 * b * c} - ${t * t}`],
-            ["Subtract last.", `${2 * b * c - t * t}`],
+          // All four ranks in one line, every step a times-table fact, and no negative result (negatives come in the next unit).
+          forms.push([`${a * b} \\div ${a} \\times ${w} + (${u} + ${v})^2`, b * w + t ** 2, ["Brackets and exponent first.", "Then ÷ and × left to right."], [
+            [`Brackets first: $${u} + ${v} = ${t}$.`, r`${a * b} \div ${a} \times ${w} + ${t}^2`],
+            [`Exponent: $${t}^2 = ${t * t}$.`, r`${a * b} \div ${a} \times ${w} + ${t * t}`],
+            [`Divide and multiply from left to right: $${a * b}\\div${a} = ${b}$, then $${b}\\times${w} = ${b * w}$.`, `${b * w} + ${t * t}`],
+            ["Add last.", `${b * w + t * t}`],
           ]]);
         const [tex, ans, hints, work] = rng.pick(forms);
         return {
@@ -244,7 +274,8 @@ export const arithmetic: Unit = {
       ],
       generate: (rng, level) => {
         // Every number in the level's range with enough factors to make both kinds of question worth asking.
-        const [lo, hi, atLeast] = level === 1 ? [10, 40, 4] : level === 2 ? [36, 90, 6] : [80, 160, 8];
+        // Nothing past 100: by then every factor pair is a times-table fact or one short division.
+        const [lo, hi, atLeast] = level === 1 ? [10, 40, 4] : level === 2 ? [30, 72, 6] : [48, 100, 8];
         const n = rng.pick(range(lo, hi).filter((m) => factorsOf(m).length >= atLeast));
         const factors = factorsOf(n);
         if (rng.chance(0.5)) {
@@ -311,11 +342,11 @@ export const arithmetic: Unit = {
                 ],
           };
         }
-        const pool = level === 1 ? [2, 3, 5] : level === 2 ? [2, 3, 5, 7] : [2, 3, 5, 7, 11, 13];
-        const count = level === 1 ? 3 : level === 2 ? 4 : 5;
-        const ps = Array.from({ length: count }, () => rng.pick(pool));
-        const n = ps.reduce((a, b) => a * b, 1);
-        const largest = Math.max(...ps);
+        // A ceiling on the number itself: the idea is the same for 84 as for 2860, the dividing down is just longer.
+        // Each level takes every number in its range with enough prime factors to be worth a tree and no prime too big to spot.
+        const [lo, hi, fewest, biggestPrime] = level === 1 ? [12, 60, 3, 5] : level === 2 ? [40, 150, 3, 7] : [100, 300, 4, 13];
+        const n = rng.pick(range(lo, hi).filter((m) => primeFactors(m).length >= fewest && Math.max(...primeFactors(m)) <= biggestPrime));
+        const largest = Math.max(...primeFactors(n));
         // Divide by the smallest prime each time, as a learner would on a ladder.
         const ladder: string[] = [];
         for (let m = n, i = 0, f = primeFactors(n); i < f.length; m /= f[i]!, i++) ladder.push(r`${m} \div ${f[i]} &= ${m / f[i]!}`);
@@ -325,12 +356,9 @@ export const arithmetic: Unit = {
         const wrong2 = `$${texPrimeFactorization(Math.max(2, n / largest))} \\cdot ${largest * largest}$`;
         // Drop the smallest prime (not a random one), so the same number always comes with the same options.
         const wrong3 = `$${texPrimeFactorization(n / primeFactors(n)[0]!)}$`;
-        // Past three digits, the dividing down is too long to do reliably by hand.
-        const calculator = n > 1000;
         return rng.chance(0.5)
           ? {
               prompt: `Which is the prime factorization of $${n}$?`,
-              calculator,
               ...multipleChoice(rng, correct, [wrong1, wrong2, wrong3]),
               solutionVisual: { type: "factorTree", value: n },
               hints: ["Divide by the smallest prime repeatedly.", "Every factor in the answer must be prime."],
@@ -342,7 +370,6 @@ export const arithmetic: Unit = {
             }
           : {
               prompt: `What is the **largest** prime factor of $${n}$?`,
-              calculator,
               answer: numberAnswer(largest),
               hints: ["Divide out small primes first: 2, then 3, then 5…"],
               solution: [
@@ -369,10 +396,8 @@ export const arithmetic: Unit = {
         rule("Product rule", r`\gcd(a,b)\cdot\operatorname{lcm}(a,b) = a\cdot b`, "Check: $6 \\times 36 = 216 = 12 \\times 18$ ✓"),
       ],
       generate: (rng, level) => {
-        const g = rng.pick(level === 1 ? [2, 3, 4, 5] : level === 2 ? [4, 6, 8, 9, 12] : [6, 12, 14, 15, 18]);
-        let x = rng.int(2, level === 3 ? 9 : 6), y = rng.int(2, level === 3 ? 9 : 7);
-        while (gcd(x, y) !== 1 || x === y) y = rng.int(2, 9);
-        const a = g * x, b = g * y;
+        // Both numbers and their LCM are capped, so the answer never strays far from the times tables.
+        const [a, b] = rng.pick(GCF_LCM_PAIRS[level]);
         const askGcf = rng.chance(0.5);
         const ans = askGcf ? gcd(a, b) : lcm(a, b);
         const power = (n: number, q: number) => primeFactors(n).filter((f) => f === q).length;
@@ -394,6 +419,19 @@ export const arithmetic: Unit = {
     },
   ],
 };
+
+/**
+ * The pairs a level of GCF & LCM draws from: two numbers that share a factor, neither a multiple of the other,
+ * with the larger one and their LCM inside the level's limits. Each pair is listed both ways round.
+ */
+function gcfLcmPairs(smallestLarger: number, largest: number, largestLcm: number, smallestGcf: number) {
+  return range(4, largest).flatMap((a) =>
+    range(4, largest)
+      .filter((b) => b !== a && Math.max(a, b) >= smallestLarger && gcd(a, b) >= smallestGcf && a % b !== 0 && b % a !== 0 && lcm(a, b) <= largestLcm)
+      .map((b) => [a, b] as [number, number]),
+  );
+}
+const GCF_LCM_PAIRS = { 1: gcfLcmPairs(6, 20, 60, 2), 2: gcfLcmPairs(21, 45, 120, 3), 3: gcfLcmPairs(46, 72, 240, 6) };
 
 /** Every factor of n, smallest first. */
 function factorsOf(n: number) {

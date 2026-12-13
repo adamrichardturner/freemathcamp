@@ -36,7 +36,8 @@ export const sequences: Unit = {
         example("Find the 20th term of $7, 11, 15, \\dots$", [["$a_1 = 7,\\ d = 4$.", r`a_{20} = 7 + 19\cdot4 = 83`]]),
       ],
       generate: (rng, level) => {
-        const a1 = rng.int(-10, 15), d = rng.nonZero(-6, 8), n = rng.int(level === 1 ? 5 : 10, level === 1 ? 10 : 50);
+        // A sum is over 8, 10, 12 or 20 terms, so half of n is a single multiplier; a single term goes no further than the 25th.
+        const a1 = rng.int(-10, 15), d = rng.nonZero(level === 3 ? -4 : -6, level === 3 ? 5 : 8), n = level === 3 ? rng.pick([8, 10, 12, 20]) : rng.int(level === 1 ? 5 : 10, level === 1 ? 10 : 25);
         const terms = [0, 1, 2, 3].map((i) => a1 + i * d);
         if (level === 3) {
           const an = a1 + (n - 1) * d;
@@ -83,7 +84,11 @@ export const sequences: Unit = {
       ],
       generate: (rng, level) => {
         // The prompt lists four terms, so ask for one beyond them.
-        const a1 = rng.nonZero(-5, 6), ratio = rng.pick(level === 1 ? [2, 3] : [2, 3, -2, 0.5]), n = rng.int(5, level === 1 ? 6 : 8);
+        const ratio = rng.pick(level === 1 ? [2, 3] : [2, 3, -2, 0.5]);
+        // The term asked for stays in the hundreds: tripling stops at the 5th term, doubling at the 7th.
+        const n = ratio === 3 ? 5 : rng.int(5, level === 1 ? 6 : 7);
+        // Halving starts from a number that keeps every term whole (96, 48, 24, …).
+        const a1 = ratio === 0.5 ? rng.pick([1, 3, 5]) * 2 ** (n - 1) * rng.sign() : rng.nonZero(-4, 5);
         if (level === 3) {
           const a = rng.int(2, 20), rr = rng.pick([0.5, 0.25, 0.2, -0.5, 0.75]);
           return {
@@ -129,7 +134,8 @@ export const sequences: Unit = {
         tip("Sigma notation is everywhere in calculus — integrals are defined as limits of these sums."),
       ],
       generate: (rng, level) => {
-        const a = rng.int(1, 5), b = rng.nonZero(-3, 6), n = rng.int(level === 1 ? 3 : 5, level === 1 ? 5 : level === 2 ? 10 : 30);
+        // The top level uses the formula for 1 + 2 + … + n with n up to 20; thirty terms only make the multiplying longer.
+        const a = rng.int(1, level === 3 ? 3 : 5), b = rng.nonZero(-3, 6), n = rng.int(level === 1 ? 3 : level === 2 ? 5 : 11, level === 1 ? 5 : level === 2 ? 10 : 20);
         const total = (a * n * (n + 1)) / 2 + b * n;
         return {
           prompt: "Evaluate.",
@@ -188,8 +194,9 @@ export const sequences: Unit = {
             ],
           };
         }
-        const n = rng.int(3, level === 2 ? 6 : 5), k = rng.int(1, n - 1);
-        const a = rng.nonZero(-3, 3), b = level === 2 ? 1 : rng.pick([2, 3, -2]);
+        // Coefficients stay in the low hundreds: (x − 3)⁶ would need 6 × 243.
+        const a = rng.nonZero(level === 2 ? -3 : -2, level === 2 ? 3 : 2), b = level === 2 ? 1 : rng.pick([2, 3, -2]);
+        const n = rng.int(3, level === 2 && Math.abs(a) < 3 ? 5 : 4), k = rng.int(1, n - 1);
         const coefficient = choose(n, k) * b ** k * a ** (n - k);
         const base = `${b === 1 ? "" : b === -1 ? "-" : b}x${signed(a)}`;
         return {

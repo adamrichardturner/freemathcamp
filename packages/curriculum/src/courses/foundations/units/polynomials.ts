@@ -224,7 +224,9 @@ export const polynomials: Unit = {
         warn("Never divide both sides by $x$ — you'd lose the solution $x = 0$."),
       ],
       generate: (rng, level) => {
-        const p = rng.int(-9, 9), q = rng.int(-9, 9);
+        // With a common factor to take out first, the roots are smaller, so the constant stays near 100 (3x² + 3x − 216 is too much).
+        const most = level === 3 ? 6 : 9;
+        const p = rng.int(-most, most), q = rng.int(-most, most);
         const lead = level === 3 ? rng.int(2, 3) : 1;
         return {
           prompt: "Solve. Enter all solutions separated by commas.",
@@ -268,7 +270,8 @@ export const polynomials: Unit = {
         example("Write $x^2 - 6x + 5$ in vertex form.", [["Half of $-6$ is $-3$.", r`(x - 3)^2 - 9 + 5`], ["Simplify.", r`(x - 3)^2 - 4`], "Vertex $(3, -4)$."]),
       ],
       generate: (rng, level) => {
-        const h = rng.int(-6, 6), k = rng.int(-9, 9), a = level === 3 ? rng.pick([2, -1, -2, 3]) : 1;
+        // With a leading coefficient the vertex sits closer in, so the constant stays under 60.
+        const h = rng.int(level === 3 ? -4 : -6, level === 3 ? 4 : 6), k = rng.int(-9, 9), a = level === 3 ? rng.pick([2, -1, -2, 3]) : 1;
         return {
           prompt: "Find the vertex of the parabola. Enter $(h, k)$.",
           tex: `y = ${quadratic(a, -2 * a * h, a * h * h + k)}`,
@@ -483,8 +486,9 @@ export const polynomials: Unit = {
       generate: (rng, level) => {
         const cubic = (cs: number[]) => poly([[cs[0]!, "x^3"], [cs[1]!, "x^2"], [cs[2]!, "x"], [cs[3]!, ""]]);
         if (level === 1) {
-          const cs = [rng.nonZero(-3, 3), rng.int(-6, 6), rng.int(-8, 8), rng.int(-9, 9)];
-          const k = rng.nonZero(-3, 3);
+          // Small coefficients, and ±1 or ±2 to substitute: the theorem is the point, not cubing 3 and tripling it.
+          const cs = [rng.nonZero(-2, 2), rng.int(-4, 4), rng.int(-6, 6), rng.int(-9, 9)];
+          const k = rng.nonZero(-2, 2);
           const value = cs[0]! * k ** 3 + cs[1]! * k * k + cs[2]! * k + cs[3]!;
           return {
             prompt: `Find the remainder when $p(x) = ${cubic(cs)}$ is divided by $${factor(k)}$.`,

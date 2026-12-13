@@ -223,7 +223,10 @@ export const functionsUnit: Unit = {
         warn("Order matters: work from the **inside out**."),
       ],
       generate: (rng, level) => {
-        const a = rng.nonZero(-4, 4), b = rng.int(-5, 5), c = rng.nonZero(-3, 3), d = rng.int(-5, 5), x = rng.int(-3, 3);
+        const a = rng.nonZero(-4, 4), b = rng.int(-5, 5), c = rng.nonZero(-3, 3), x = rng.int(-3, 3);
+        let d = rng.int(-5, 5);
+        // The inner value stays within ±6, so squaring it (level 2) is a times-table fact, not 14².
+        while (Math.abs(c * x + d) > 6) d = rng.int(-5, 5);
         const g = (t: number) => c * t + d;
         if (level === 3) {
           return {
@@ -387,7 +390,8 @@ export const functionsUnit: Unit = {
       ],
       generate: (rng, level) => {
         if (level === 3) {
-          const a = rng.int(-3, 4), h = rng.pick([0.1, 0.01, 0.001]);
+          // A narrow interval whose end can still be squared by hand (3.5² or 3.1², not 4.001²).
+          const a = rng.int(-5, 5), h = rng.pick([0.5, 0.1]);
           const b = round(a + h, 6), change = round(b * b - a * a, 8), rate = round(2 * a + h, 8);
           return {
             prompt: `Find the average rate of change of $f(x) = x^2$ on $[${a}, ${b}]$.`,
@@ -397,12 +401,13 @@ export const functionsUnit: Unit = {
               step("Find $f$ at both ends of the interval.", lines(r`f(${b}) &= ${paren(b)}^2 = ${round(b * b, 8)}`, r`f(${a}) &= ${paren(a)}^2 = ${a * a}`)),
               step("Subtract to get the change in output.", r`${round(b * b, 8)} - ${paren(a * a)} = ${change}`),
               step(`Divide by the width of the interval, $${b} - ${paren(a)} = ${h}$.`, r`\frac{${change}}{${h}} = ${rate}`),
-              step(`As the interval shrinks, this heads towards $${2 * a}$: the slope of $x^2$ exactly at $x = ${a}$.`),
+              step(`So the average rate of change is $${rate}$. As the interval shrinks, it heads towards $${2 * a}$: the slope of $x^2$ exactly at $x = ${a}$.`),
             ],
           };
         }
-        const A = level === 1 ? 1 : rng.nonZero(-3, 3), B = level === 1 ? 0 : rng.int(-5, 5), C = rng.int(-6, 6);
-        const a = rng.int(-4, 3), b = a + rng.int(1, 4);
+        // Ends between -3 and 5 and a leading coefficient of 2 at most keep both outputs under 100.
+        const A = level === 1 ? 1 : rng.nonZero(-2, 2), B = level === 1 ? 0 : rng.int(-5, 5), C = rng.int(-6, 6);
+        const a = rng.int(-3, 2), b = a + rng.int(1, 3);
         const f = (x: number) => A * x * x + B * x + C;
         const rate = (f(b) - f(a)) / (b - a);
         const ys = [a - 1, a, b, b + 1].map(f);

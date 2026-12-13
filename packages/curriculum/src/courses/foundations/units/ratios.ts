@@ -28,8 +28,10 @@ export const ratios: Unit = {
       generate: (rng, level) => {
         const a = rng.int(1, 7);
         let b = rng.int(1, 7);
+        // Shares come from at most 10 parts (12 at the top level), so finding one part is a times-table division.
+        const mostParts = level === 1 ? 14 : level === 2 ? 10 : 12;
         // A 1 : 1 ratio has no larger share, and nothing to simplify to.
-        while (b === a) b = rng.int(1, 7);
+        while (b === a || (a + b) / gcd(a, b) > mostParts) b = rng.int(1, 7);
         const g = gcd(a, b);
         const [p, q] = [a / g, b / g];
         if (level === 1) {
@@ -45,7 +47,7 @@ export const ratios: Unit = {
             ],
           };
         }
-        const unit = rng.int(2, 15);
+        const unit = rng.int(2, mostParts);
         const total = (p + q) * unit;
         return {
           prompt: `Share $${total}$ in the ratio $${p} : ${q}$. What is the **larger** share?`,
@@ -76,15 +78,18 @@ export const ratios: Unit = {
         example("Which is the better deal: 6 apples for £2.40 or 10 apples for £3.80?", [["Price per apple, first offer.", r`2.40 \div 6 = 0.40`], ["Second offer.", r`3.80 \div 10 = 0.38`], "The 10-pack is cheaper per apple."]),
       ],
       generate: (rng, level) => {
-        const rate = level === 1 ? rng.int(2, 12) : rng.int(15, 90);
-        const t = rng.int(2, 9);
+        // Rates that divide out in the head: a times-table fact, or a multiple of five like a real speed.
+        const rate = level === 1 ? rng.int(2, 12) : rng.pick(level === 2 ? [15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 75, 80] : [6, 7, 8, 9, 11, 12, 15, 20, 25, 30, 40, 50]);
+        const t = rng.int(2, level === 1 ? 9 : 6);
         const ctx = rng.pick([
           { what: "km", per: "hour", verb: "A car travels" },
           { what: "pages", per: "minute", verb: "A printer prints" },
           { what: "litres", per: "minute", verb: "A tap fills" },
         ]);
         if (level === 3) {
-          const t2 = rng.int(2, 12);
+          let t2 = rng.int(2, 10);
+          // Asking about the time already given would need no working.
+          while (t2 === t) t2 = rng.int(2, 10);
           return {
             prompt: `${ctx.verb} $${rate * t}$ ${ctx.what} in $${t}$ ${ctx.per}s. At the same rate, how many ${ctx.what} in $${t2}$ ${ctx.per}s?`,
             answer: numberAnswer(rate * t2),
@@ -123,8 +128,24 @@ export const ratios: Unit = {
         visual({ type: "functionPlot", functions: [{ fn: (x) => 1.5 * x, label: "y = 1.5x" }], viewBox: { x: [-1, 8], y: [-1, 12] } }),
       ],
       generate: (rng, level) => {
-        const a = rng.int(2, 9), k = rng.int(2, level === 1 ? 5 : 12), b = a * k;
-        const c = rng.int(2, 12), d = c * k;
+        // Terms stay small, because cross-multiplying multiplies them together.
+        const proportion = (): [number, number, number, number] => {
+          if (level === 3) {
+            // No whole-number step from one fraction to the other (6/9 = 8/12), so cross-multiplying is really needed.
+            const [p, q] = rng.pick([[1, 2], [1, 3], [1, 4], [2, 3], [3, 4], [2, 1], [3, 1], [4, 1], [3, 2], [4, 3]] as const);
+            const m = rng.int(2, 5);
+            let n = rng.int(2, 5);
+            while (n === m) n = rng.int(2, 5);
+            return [p * m, q * m, p * n, q * n];
+          }
+          const most = level === 1 ? 6 : 8, k = rng.int(2, level === 1 ? 4 : 5);
+          const a = rng.int(2, most);
+          let c = rng.int(2, most);
+          // The same fraction on both sides would give the answer away.
+          while (c === a) c = rng.int(2, most);
+          return [a, a * k, c, c * k];
+        };
+        const [a, b, c, d] = proportion();
         const which = rng.int(0, 3);
         const vals = [a, b, c, d];
         const shown = vals.map((v, i) => (i === which ? "x" : `${v}`));

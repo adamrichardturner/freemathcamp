@@ -297,9 +297,11 @@ export const trigonometry: Unit = {
         example("If $\\sin\\theta = \\frac35$ and $\\theta$ is acute, find $\\sin 2\\theta$.", [["From the first example, $\\cos\\theta = \\frac45$.", r`\sin 2\theta = 2\cdot\frac35\cdot\frac45`], ["Multiply.", r`\sin 2\theta = \frac{24}{25}`]]),
       ],
       generate: (rng, level) => {
-        const [o, a, h] = rng.pick(pythagoreanTriples.filter(([p, q, hyp]) => gcd(p, q) === 1 && hyp <= 37));
+        const double = level === 3 && rng.chance(0.5);
+        // Hypotenuses stop at 17 (3-4-5, 5-12-13 and 8-15-17): 35/37 means squaring 37 by hand.
+        const [o, a, h] = rng.pick(pythagoreanTriples.filter(([p, q, hyp]) => gcd(p, q) === 1 && hyp <= 17));
         const givenSin = rng.chance(0.5);
-        if (level === 3 && rng.chance(0.5)) {
+        if (double) {
           const sin2 = rng.chance(0.5);
           return {
             prompt: `If $\\${givenSin ? "sin" : "cos"}\\theta = \\frac{${givenSin ? o : a}}{${h}}$ and $\\theta$ is acute, find $\\${sin2 ? "sin" : "cos"} 2\\theta$.`,
@@ -317,7 +319,8 @@ export const trigonometry: Unit = {
             ],
           };
         }
-        if (level === 3)
+        // Tan comes from the same two ratios, so it is asked at every level (always, at the top one).
+        if (level === 3 || rng.chance(0.4))
           return {
             prompt: `If $\\${givenSin ? "sin" : "cos"}\\theta = \\frac{${givenSin ? o : a}}{${h}}$ and $\\theta$ is acute, find $\\tan\\theta$.`,
             answer: numberAnswer(o / a),

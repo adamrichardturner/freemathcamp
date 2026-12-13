@@ -51,9 +51,9 @@ describe("calculator use", () => {
     ["unit-circle", 3, "never"],
     ["trig-equations", 3, "never"],
     ["logarithms", 3, "never"],
-    // Small numbers factor in the head; five primes multiplied together don't.
+    // The numbers to factor stop at 300, so the dividing down is always hand work.
     ["prime-factorization", 1, "never"],
-    ["prime-factorization", 3, "sometimes"],
+    ["prime-factorization", 3, "never"],
     // Reading a ratio off a triangle is exact; a side or an angle needs sin, cos or tan worked out.
     ["right-triangle-trig", 1, "never"],
     ["right-triangle-trig", 2, "always"],
