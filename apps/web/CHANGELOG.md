@@ -1,5 +1,11 @@
 # @fmc/web
 
+## 0.6.3
+
+### Patch Changes
+
+- [#57](https://github.com/adamrichardturner/freemathcamp/pull/57) [`7c7ac09`](https://github.com/adamrichardturner/freemathcamp/commit/7c7ac09757d092877a0407a3ea74d9a63f2865ff) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - The landing page's animations are smoother on phones, the hero's two buttons sit side by side on a small screen, and its small buttons and links are easier to tap. Swiping the phone in the app section changes the screen it shows.
+
 ## 0.6.2
 
 ### Patch Changes
