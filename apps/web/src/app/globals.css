@@ -212,3 +212,141 @@
 @utility text-balance {
   text-wrap: balance;
 }
+
+/*
+ * Landing page motion. All of it is CSS that moves only opacity and transform, so the
+ * browser runs it off the main thread: it starts with the first paint and stays smooth
+ * on a phone while the page's scripts are still loading. Each piece turns itself off
+ * for readers who prefer reduced motion.
+ */
+
+/* An entrance that plays once as the page loads. Stagger with --rise-delay. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--rise-y, 1rem), 0) rotate(var(--rise-rotate, 0deg));
+  }
+}
+@utility rise {
+  animation: rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--rise-delay, 0ms) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/*
+ * An entrance that waits until the element scrolls into view (the landing page marks it
+ * with data-shown). --reveal-delay staggers neighbours, and only where the layout puts
+ * them side by side: stacked on a phone, each one arrives as it is reached.
+ */
+@utility reveal {
+  opacity: 0;
+  transform: translate3d(0, 1rem, 0);
+  transition:
+    opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  &[data-shown] {
+    opacity: 1;
+    transform: none;
+  }
+  @media (min-width: 40rem) {
+    transform: translate3d(0, 1.5rem, 0);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+/* A slow bob for floating decorations. Tune it with --bob-y, --bob-rotate and --bob-duration. */
+@keyframes bob {
+  50% {
+    transform: translate3d(0, var(--bob-y, -8px), 0) rotate(var(--bob-rotate, 0deg));
+  }
+}
+@utility bob {
+  animation: bob var(--bob-duration, 6s) ease-in-out infinite;
+  /* Nothing moves while its section is off screen. */
+  [data-idle] & {
+    animation-play-state: paused;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* A light sweeping across a pill now and then. */
+@keyframes sheen {
+  from {
+    transform: translate3d(0, 0, 0) skewX(-12deg);
+  }
+  30%,
+  to {
+    transform: translate3d(450%, 0, 0) skewX(-12deg);
+  }
+}
+@utility sheen {
+  transform: skewX(-12deg);
+  animation: sheen 5.6s ease-in-out 1.2s infinite;
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+
+/*
+ * One screen in the phone showcase. The screen being left stays put underneath while the
+ * new one fades in over it, so the picture never dips to the background in between.
+ */
+@utility showcase-screen {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(1.05);
+  transition:
+    opacity 0s linear 0.7s,
+    transform 0s linear 0.7s;
+  &[data-current] {
+    z-index: 1;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.7s ease,
+      transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* The bar that fills while a showcase screen is on show. --fill-duration is the time per screen. */
+@keyframes progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@utility progress-fill {
+  transform-origin: left;
+  animation: progress-fill var(--fill-duration, 4s) linear backwards;
+}
+
+/* The landing page's maths glyphs drift against the scroll where the browser can tie an animation to it. */
+@keyframes drift {
+  from {
+    transform: translate3d(0, var(--drift, 0px), 0);
+  }
+  to {
+    transform: translate3d(0, calc(var(--drift, 0px) * -1), 0);
+  }
+}
+@utility drift {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      /* The duration is a placeholder: the scroll position drives the animation, not the clock. */
+      animation: drift 1ms linear both;
+      animation-timeline: view();
+    }
+  }
+}

@@ -24,17 +24,19 @@ const LEGAL_LINKS = [
 ] as const;
 
 const linkClass = "text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline";
+// On a phone each link in a column is a full-height tap target; from sm up the list tightens to text spacing.
+const columnLinkClass = "inline-flex min-h-11 items-center sm:min-h-0";
 
 function FooterColumn({ label, links, pathname }: { label: string; links: readonly { href: string; label: string }[]; pathname: string }) {
   return (
     <nav aria-label={label}>
       <p className="font-mono text-xs tracking-wide text-muted-foreground">{label}</p>
-      <ul className="mt-4 space-y-2.5">
+      <ul className="mt-2 sm:mt-4 sm:space-y-2.5">
         {links.map((link) => {
           const current = pathname === link.href;
           return (
             <li key={link.href}>
-              <Link href={link.href} aria-current={current ? "page" : undefined} className={cn(linkClass, current && "text-foreground")}>
+              <Link href={link.href} aria-current={current ? "page" : undefined} className={cn(linkClass, columnLinkClass, current && "text-foreground")}>
                 {link.label}
               </Link>
             </li>
@@ -74,17 +76,17 @@ export function SiteFooter() {
               A free course in the maths you need before calculus. Short lessons, interactive visuals, practice that adapts to you, and a record of progress on your account.
             </p>
             <p className="text-sm text-muted-foreground">freemathcamp.app</p>
-            <a href={AUTHOR.portfolioUrl} target="_blank" rel="noopener noreferrer" className="group inline-flex items-center gap-1.5 font-display text-lg tracking-tight text-foreground underline-offset-4 hover:underline">
+            <a href={AUTHOR.portfolioUrl} target="_blank" rel="noopener noreferrer" className="group -my-2 inline-flex min-h-11 items-center gap-1.5 font-display text-lg tracking-tight text-foreground underline-offset-4 hover:underline sm:my-0 sm:min-h-0">
               Made by {AUTHOR.name}
               <ArrowUpRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden />
             </a>
             <p>
-              <a href={`mailto:${AUTHOR.email}`} className={linkClass}>
+              <a href={`mailto:${AUTHOR.email}`} className={cn(linkClass, "-my-3 inline-flex min-h-11 items-center sm:my-0 sm:min-h-0")}>
                 {AUTHOR.email}
               </a>
             </p>
           </div>
-          <div className={cn("grid gap-10 sm:grid-cols-2 lg:col-span-7", onHome && "sm:grid-cols-3")}>
+          <div className={cn("grid grid-cols-2 gap-x-6 gap-y-8 sm:gap-10 lg:col-span-7", onHome && "sm:grid-cols-3")}>
             <FooterColumn label="Course" links={courseLinks} pathname={pathname} />
             {onHome ? <FooterColumn label="On this page" links={PAGE_LINKS} pathname={pathname} /> : null}
             <FooterColumn label="Help and legal" links={LEGAL_LINKS} pathname={pathname} />

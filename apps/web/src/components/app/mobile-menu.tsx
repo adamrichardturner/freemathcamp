@@ -210,17 +210,17 @@ function MenuAccount({ user, ready, onDone }: { user: User | null; ready: boolea
     return (
       <div className="flex flex-col gap-2" aria-hidden>
         <Skeleton className="h-12 w-full rounded-lg" />
-        <Skeleton className="h-10 w-full rounded-lg" />
+        <Skeleton className="h-12 w-full rounded-lg" />
       </div>
     );
 
   if (!user)
     return (
       <div className="flex flex-col gap-2" onClick={onDone}>
-        <ButtonLink href="/register" className="h-10 w-full">
+        <ButtonLink href="/register" className="h-12 w-full text-base">
           Start free
         </ButtonLink>
-        <ButtonLink href="/login" variant="outline" className="h-10 w-full">
+        <ButtonLink href="/login" variant="outline" className="h-12 w-full text-base">
           Sign in
         </ButtonLink>
       </div>
@@ -238,7 +238,7 @@ function MenuAccount({ user, ready, onDone }: { user: User | null; ready: boolea
           <p className="truncate text-xs text-muted-foreground">{user.email}</p>
         </div>
       </div>
-      <Button variant="outline" className="h-10 w-full" onClick={() => logout.mutate()} disabled={logout.busy} aria-busy={logout.busy}>
+      <Button variant="outline" className="h-12 w-full text-base" onClick={() => logout.mutate()} disabled={logout.busy} aria-busy={logout.busy}>
         {logout.busy ? <Loader2 className="animate-spin" /> : <LogOut />}
         {logout.busy ? "Signing out…" : "Sign out"}
       </Button>
@@ -324,8 +324,8 @@ export function MobileMenu() {
                 FreeMath<span className="text-primary">Camp</span>
               </SheetTitle>
             </div>
-            <SheetClose aria-label="Close menu" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "-mr-1 shrink-0")}>
-              <X />
+            <SheetClose aria-label="Close menu" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "-mr-2 size-11 shrink-0")}>
+              <X className="size-5" />
             </SheetClose>
           </div>
           <SheetDescription className="text-sm leading-relaxed">100% free. Every idea you need before calculus, with practice that adapts to you.</SheetDescription>
@@ -379,11 +379,11 @@ export function MobileMenu() {
             <AppearanceSwitch />
           </div>
           <MenuAccount user={user ?? null} ready={ready} onDone={close} />
-          <nav aria-label="Legal" className="flex gap-4 px-1 text-sm text-muted-foreground">
-            <Link href="/privacy" onClick={close} className="underline-offset-4 hover:text-foreground hover:underline">
+          <nav aria-label="Legal" className="-my-2 flex gap-1 text-sm text-muted-foreground">
+            <Link href="/privacy" onClick={close} className="inline-flex min-h-11 items-center px-1 underline-offset-4 hover:text-foreground hover:underline">
               Privacy
             </Link>
-            <Link href="/terms" onClick={close} className="underline-offset-4 hover:text-foreground hover:underline">
+            <Link href="/terms" onClick={close} className="inline-flex min-h-11 items-center px-3 underline-offset-4 hover:text-foreground hover:underline">
               Terms
             </Link>
           </nav>
