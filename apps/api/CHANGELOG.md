@@ -1,5 +1,11 @@
 # @fmc/api
 
+## 0.6.1
+
+### Patch Changes
+
+- [#59](https://github.com/adamrichardturner/freemathcamp/pull/59) [`629488b`](https://github.com/adamrichardturner/freemathcamp/commit/629488b6c50023ed193347f9a875b3bd559cf901) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Push Management now shows how many learners have push on out of all learners, and how many of them turned reminders off, so it's clear who a push to everyone can reach.
+
 ## 0.6.0
 
 ### Minor Changes

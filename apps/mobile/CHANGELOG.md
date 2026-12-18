@@ -1,5 +1,11 @@
 # @fmc/mobile
 
+## 1.6.1
+
+### Patch Changes
+
+- [#59](https://github.com/adamrichardturner/freemathcamp/pull/59) [`0e6c7f2`](https://github.com/adamrichardturner/freemathcamp/commit/0e6c7f25374693594c0885a8cfafe3d63d38690f) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - The iOS app now asks for a rating with Apple's own prompt, once, at the end of a practice session that went well and a week or more after install, in place of a notification. Push Management no longer offers a push that asks for a rating.
+
 ## 1.6.0
 
 ### Minor Changes
