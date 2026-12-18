@@ -127,13 +127,20 @@ function PushGroup({ status }: { status: AutosaveStatus }) {
 function EmailGroup({ user, prefs, change }: { user: User; prefs: NotificationPreferences; change: Change }) {
   const chosen = emailedTopics(prefs);
   return (
-    <Group title="Email" footer={`Sent to ${user.email}. We never send marketing.`}>
+    <Group title="Email" footer={`Sent to ${user.email}. News is occasional and only ever about FreeMathCamp, never anyone else's products.`}>
       <ToggleRow
         icon="envelope.fill"
         tone="info"
         title="Optional emails"
-        subtitle={!prefs.emailReminders ? "Off: only security emails are sent. Your choices are kept." : chosen.length ? `On for: ${chosen.map((t) => t.title.toLowerCase()).join(", ")}.` : "On, but no email is chosen below."}
-        subtitleLines={2}
+        subtitle={
+          !prefs.emailReminders
+            ? "Off: only security emails and, rarely, a service notice. Your choices are kept."
+            : chosen.length
+              ? `On for news and: ${chosen.map((t) => t.title.toLowerCase()).join(", ")}.`
+              : "On for news. No other email is chosen below."
+        }
+        // The longest of these runs to three lines on the narrowest iPhone.
+        subtitleLines={3}
         value={prefs.emailReminders}
         onChange={(on) => change({ notifyEmailReminders: on })}
       />
