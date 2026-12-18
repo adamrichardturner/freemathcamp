@@ -1,5 +1,11 @@
 # @fmc/mobile
 
+## 1.6.2
+
+### Patch Changes
+
+- [#62](https://github.com/adamrichardturner/freemathcamp/pull/62) [`95f9661`](https://github.com/adamrichardturner/freemathcamp/commit/95f96613bbb7322a8b38dc54ec434e93ca38876c) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - The email settings now say that optional emails include occasional news about FreeMathCamp, and that a rare service notice can still arrive when they are off.
+
 ## 1.6.1
 
 ### Patch Changes
