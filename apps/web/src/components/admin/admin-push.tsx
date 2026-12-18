@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellOff, BellRing, Check, Download, Loader2, Monitor, PenLine, Plus, Search, Send, Smartphone, Star, TriangleAlert, Users, X } from "lucide-react";
+import { BellOff, BellRing, Check, Download, Loader2, Monitor, PenLine, Plus, Search, Send, Smartphone, TriangleAlert, Users, X } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -83,21 +83,14 @@ interface Segment {
 const NO_SEGMENT: Segment = { platform: "all", appOp: "any", appVersion: "", osOp: "any", osVersion: "", deviceKind: "any", practised: "any" };
 
 /**
- * Pushes that get sent again and again, ready to adjust. Both lead out of the
- * app, so they're aimed at the iOS app alone. The update one leaves the version
- * to fill in: "earlier than" the release that has just gone out.
+ * Pushes that get sent again and again, ready to adjust. The update one leads
+ * out of the app, so it's aimed at the iOS app alone, and leaves the version to
+ * fill in: "earlier than" the release that has just gone out.
+ *
+ * There is none that asks for a rating, on purpose: App Review allows only
+ * Apple's own prompt for that (guideline 5.6.1), which the iOS app shows itself.
  */
-const TEMPLATES: { id: string; label: string; icon: typeof Star; title: string; body: string; destination: string; segment: Segment }[] = [
-  {
-    id: "rating",
-    label: "Ask for a rating",
-    icon: Star,
-    title: "Enjoying FreeMathCamp?",
-    body: "If it's helping you, a quick rating on the App Store helps other learners find it.",
-    destination: IOS_APP.reviewUrl,
-    // Earlier versions can't follow the link to the review page.
-    segment: { ...NO_SEGMENT, platform: "ios", appOp: "gte", appVersion: IOS_APP.outsideLinksFrom },
-  },
+const TEMPLATES: { id: string; label: string; icon: typeof Download; title: string; body: string; destination: string; segment: Segment }[] = [
   {
     id: "update",
     label: "Update the app",

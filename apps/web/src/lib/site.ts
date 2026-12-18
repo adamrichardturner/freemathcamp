@@ -93,8 +93,6 @@ export const allCourses: Course[] = courses;
 export const IOS_APP = {
   appStoreId: "6829382170",
   appStoreUrl: "https://apps.apple.com/app/freemathcamp/id6829382170",
-  /** The listing, opened on the sheet for writing a review. */
-  reviewUrl: "https://apps.apple.com/app/freemathcamp/id6829382170?action=write-review",
   /**
    * The first version of the app that follows a push's link out of the app, to
    * the App Store say. Earlier versions open their home screen instead.

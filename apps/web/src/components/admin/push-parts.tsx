@@ -16,7 +16,6 @@ export const DESTINATIONS: [href: string, label: string][] = [
   ["/notifications", "Notifications"],
   ["/settings", "Settings"],
   [IOS_APP.appStoreUrl, "App Store listing"],
-  [IOS_APP.reviewUrl, "App Store, to write a review"],
 ];
 /** A link in the words the form uses for it, when it's one of the places on offer. */
 export const destinationName = (href: string) => DESTINATIONS.find(([value]) => value === href)?.[1] ?? null;

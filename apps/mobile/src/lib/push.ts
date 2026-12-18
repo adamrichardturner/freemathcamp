@@ -1,6 +1,5 @@
 import * as Notifications from "expo-notifications";
 import { api } from "./api";
-import { cancelReviewRequest, scheduleReviewRequest } from "./review-request";
 
 /**
  * APNs for the iOS app. The API sends pushes straight to Apple with its .p8 key
@@ -30,8 +29,6 @@ export async function registerPush({ ask }: { ask: boolean }) {
   let { status } = await Notifications.getPermissionsAsync();
   if (status !== "granted" && ask) status = (await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true } })).status;
   if (status !== "granted") return false;
-  // Notifications are on for this learner here, so the one request for a rating can be lined up. It needs neither Apple's token nor the API, so it goes first.
-  void scheduleReviewRequest().catch(() => {});
   const token = await deviceToken();
   if (registered !== token) {
     await api.post("/me/push/subscriptions", { platform: "ios", token });
@@ -45,7 +42,6 @@ export async function unregisterPush() {
   let token = registered;
   if (!token && (await pushPermission()) === "granted") token = await deviceToken().catch(() => null);
   registered = null;
-  void cancelReviewRequest().catch(() => {});
   if (token) await api.delete("/me/push/subscriptions", { token });
   await Notifications.setBadgeCountAsync(0).catch(() => {});
 }
@@ -53,7 +49,6 @@ export async function unregisterPush() {
 /** Forgets this device's registration without asking the API: for after the account is gone, taking its subscriptions with it. */
 export async function forgetPush() {
   registered = null;
-  void cancelReviewRequest().catch(() => {});
   await Notifications.setBadgeCountAsync(0).catch(() => {});
 }
 
@@ -66,7 +61,6 @@ export const watchPushToken = () =>
 
 export const setBadge = (n: number) => Notifications.setBadgeCountAsync(n).catch(() => {});
 
-/** `id` is the notification in the learner's centre; one the app sent itself (the request for a rating) has none. */
 type PushData = { id?: string; href?: string | null };
 const record = (v: unknown): Record<string, unknown> | null => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 
