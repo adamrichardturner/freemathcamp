@@ -548,6 +548,117 @@ export interface BroadcastOverview {
   broadcasts: Broadcast[];
 }
 
+/* ---- Admin: emails sent by hand ---- */
+
+/** Where a learner uses FreeMathCamp; "web_only" is the web without the iOS app. */
+export type EmailPlatform = "all" | "ios" | "web" | "web_only";
+/** When the account was created. */
+export type Joined = "last7" | "last30" | "before30";
+
+/** Who an email goes to; mirrors EmailAudience in the API's domain/email-broadcasts.ts. Only confirmed addresses are ever written to. */
+export interface EmailAudience {
+  /** Only these learners; everyone when absent. */
+  userIds?: string[];
+  platform: EmailPlatform;
+  /** The newest version of the iOS app the learner is known to have. */
+  appVersion?: VersionRule;
+  practised?: Practised;
+  joined?: Joined;
+  /** Leaves out learners who turned optional emails off, and gives the email an unsubscribe link. Off for a notice everyone needs. */
+  respectOptOut: boolean;
+}
+
+/** The illustrations an email can open with: files in public/email, drawn by scripts/generate-email-art.mjs. */
+export const EMAIL_ART = [
+  "news",
+  "app",
+  "rating",
+  "start",
+  "comeback",
+  "fresh",
+  "week",
+  "unit",
+  "summit",
+  "problems",
+  "promoted",
+  "league",
+  "support",
+  "devices",
+  "security",
+  "signin",
+  "linked",
+  "password",
+  "key",
+  "verify",
+  "reset",
+] as const;
+export type EmailArt = (typeof EMAIL_ART)[number];
+
+/** What an email says. The API lays it out in the same design as every other email. */
+export interface EmailMessage {
+  subject: string;
+  /** The line mail apps show beside the subject; the start of the message when null. */
+  preheader: string | null;
+  /** Small label above the heading. */
+  eyebrow: string;
+  heading: string;
+  /** Plain text: a blank line starts a paragraph, "- " lines make a ticked list, "1." lines numbered steps, **bold** is bold and https:// addresses become links. */
+  body: string;
+  art: EmailArt;
+  /** `href` is a page of the site ("/learn") or an https address elsewhere. */
+  button: { label: string; href: string };
+  /** Opens with "Hi <first name>,". */
+  greeting: boolean;
+  /** Adds where the learner stands in the course under the button. */
+  progress: boolean;
+}
+
+/** An audience's size if it were sent now, and how many it leaves out for having optional emails off. */
+export interface EmailReach {
+  learners: number;
+  leftOut: number;
+}
+
+/** What became of an email for one learner: still going out, handed to the mail provider, refused after several tries, or not sent because they'd turned optional emails off by then. */
+export type EmailStatus = "pending" | "sent" | "failed" | "skipped";
+
+export interface EmailBroadcast {
+  id: string;
+  message: EmailMessage;
+  /** Chosen learners are counted here; who they were is in the email's recipients. */
+  audience: Omit<EmailAudience, "userIds"> & { chosen: number | null };
+  /** Learners it was sent to, counted when it went. */
+  learners: number;
+  sentBy: string | null;
+  sentAt: string;
+  delivery: Record<EmailStatus, number>;
+}
+
+export interface EmailBroadcastDetail {
+  broadcast: EmailBroadcast;
+  recipients: { id: string; name: string; email: string; status: EmailStatus; at: string | null }[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface EmailOverview {
+  /** Learners with a confirmed email, and those of them with optional emails on. */
+  reach: { learners: number; emailsOn: number };
+  /** Without a mail provider (`live` false) emails are written to the server's log instead of sent. */
+  sender: { live: boolean; from: string };
+  /** Versions of the iOS app in use, newest first, counted by learner. */
+  appVersions: { version: string; learners: number }[];
+  broadcasts: EmailBroadcast[];
+}
+
+/** An email laid out for the admin's own account. */
+export interface EmailPreview {
+  subject: string;
+  html: string;
+  text: string;
+}
+
 /** A browser, or the FreeMathCamp iOS app. */
 export type ClientPlatform = "web" | "ios";
 export type SignInMethod = "password" | "google" | "apple";
@@ -578,6 +689,8 @@ export interface AdminUser {
   /** Where it's signed in right now. */
   activeOn: { ios: boolean; web: boolean };
   pushDevices: number;
+  /** Whether optional emails are switched on (they haven't unsubscribed). */
+  optionalEmails: boolean;
   learningMode: LearningMode;
   createdAt: string;
   lastActiveAt: string | null;

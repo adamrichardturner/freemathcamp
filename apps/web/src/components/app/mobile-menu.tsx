@@ -365,7 +365,7 @@ export function MobileMenu() {
                       openOnboarding();
                     }}
                   >
-                    <ItemBody link={{ href: "", label: "Take the tour", detail: "How the course works, in three steps", icon: Compass }} current={false} />
+                    <ItemBody link={{ href: "", label: "Take the tour", detail: "How the course works, in a few steps", icon: Compass }} current={false} />
                   </button>
                 </li>
               )}

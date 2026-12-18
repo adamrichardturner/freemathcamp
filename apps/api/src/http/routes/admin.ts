@@ -3,6 +3,7 @@ import { Router } from "express";
 import { adminDeleteUser, adminOverview, adminResetProgress, adminSetPassword, adminUserDetail, adminUsers } from "../../application/admin";
 import { broadcastDetail, broadcastOverview, previewBroadcast, sendBroadcast } from "../../application/broadcasts";
 import { recentCrashReports } from "../../application/crash-reports";
+import { emailBroadcastDetail, emailOverview, previewEmail, previewEmailAudience, retryFailedEmails, sendEmailBroadcast, sendTestEmail } from "../../application/email-broadcasts";
 import { currentUser, requireAdmin } from "../middleware/auth";
 import { handle, type AppRuntime } from "../runtime";
 import {
@@ -18,6 +19,11 @@ import {
   CourseParams,
   CrashReportsQuery,
   decode,
+  EmailAudienceBody,
+  EmailBroadcastBody,
+  EmailBroadcastParams,
+  EmailDraftBody,
+  EmailRecipientsQuery,
   ResetProgressBody,
 } from "../validation";
 
@@ -64,6 +70,52 @@ export const adminRoutes = (runtime: AppRuntime) => {
       }),
     ),
   );
+
+  // Emails the admin sends by hand: who can be emailed and what was sent, a count for an audience, the email as it will look, a copy to the admin alone, and sending it.
+  router.get("/email", h(() => emailOverview));
+  router.post("/email/audience", h((req) => Effect.flatMap(decode(EmailAudienceBody, req.body), (b) => previewEmailAudience(b.audience))));
+  router.post(
+    "/email/preview",
+    h((req) =>
+      Effect.gen(function* () {
+        const { message, optional } = yield* decode(EmailDraftBody, req.body);
+        return yield* previewEmail(yield* currentUser(req), message, optional);
+      }),
+    ),
+  );
+  router.post(
+    "/email/test",
+    h((req) =>
+      Effect.gen(function* () {
+        const { message, optional } = yield* decode(EmailDraftBody, req.body);
+        return yield* sendTestEmail(yield* currentUser(req), message, optional);
+      }),
+    ),
+  );
+  router.post(
+    "/email",
+    h((req, res) =>
+      Effect.gen(function* () {
+        const body = yield* decode(EmailBroadcastBody, req.body);
+        const admin = yield* currentUser(req);
+        res.status(201);
+        return yield* sendEmailBroadcast(admin.id, body);
+      }),
+    ),
+  );
+
+  // One email: what it said, the accounts it went to and how it fared for each; and trying its failed sends again.
+  router.get(
+    "/email/:id",
+    h((req) =>
+      Effect.gen(function* () {
+        const { id } = yield* decode(EmailBroadcastParams, req.params);
+        const q = yield* decode(EmailRecipientsQuery, req.query);
+        return yield* emailBroadcastDetail(id, { query: q.q, status: q.status, page: q.page, pageSize: q.pageSize });
+      }),
+    ),
+  );
+  router.post("/email/:id/retry", h((req) => Effect.flatMap(decode(EmailBroadcastParams, req.params), (p) => retryFailedEmails(p.id))));
 
   router.get(
     "/users/:id/:courseId",

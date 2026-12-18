@@ -125,7 +125,7 @@ type Change = (patch: NotificationPreferencesPatch) => void;
 function EmailCard({ user, prefs, change }: { user: User; prefs: NotificationPreferences; change: Change }) {
   const chosen = emailedTopics(prefs);
   return (
-    <SettingsCard title="Email" description={<>Sent to {user.email}. We never send marketing.</>}>
+    <SettingsCard title="Email" description={<>Sent to {user.email}. Only ever about FreeMathCamp, never anyone else&apos;s products.</>}>
       <SettingRow
         title={
           <label htmlFor="pref-optional-emails" className="flex items-center gap-2">
@@ -134,10 +134,10 @@ function EmailCard({ user, prefs, change }: { user: User; prefs: NotificationPre
         }
         description={
           !prefs.emailReminders
-            ? "Off: you'll only get security emails. Your choices below are kept for when you turn this back on."
+            ? "Off: you'll only get security emails and, rarely, a notice about the service itself. Your choices below are kept for when you turn this back on."
             : chosen.length
-              ? `On for: ${chosen.map((t) => t.title.toLowerCase()).join(", ")}. Choose which below.`
-              : "On, but no email is chosen below, so nothing optional is sent."
+              ? `On for occasional news about FreeMathCamp, and for: ${chosen.map((t) => t.title.toLowerCase()).join(", ")}. Choose those below.`
+              : "On for occasional news about FreeMathCamp. No other email is chosen below."
         }
         action={<Switch id="pref-optional-emails" checked={prefs.emailReminders} onCheckedChange={(on) => change({ notifyEmailReminders: on })} />}
       />

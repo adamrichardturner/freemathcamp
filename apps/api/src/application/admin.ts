@@ -45,6 +45,8 @@ const userView = (u: AdminUserRow) => ({
   /** Where it's signed in right now. */
   activeOn: { ios: u.usesIos, web: u.usesWeb },
   pushDevices: u.pushDevices,
+  /** Whether optional emails are on, so the admin's own emails reach them. */
+  optionalEmails: u.optionalEmails,
   learningMode: u.learningMode,
   createdAt: u.createdAt.toISOString(),
   lastActiveAt: u.lastActiveAt?.toISOString() ?? null,

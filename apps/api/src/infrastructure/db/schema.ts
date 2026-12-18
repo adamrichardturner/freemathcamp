@@ -1,6 +1,7 @@
 import type { LearningMode } from "@fmc/curriculum";
 import type { ClientPlatform, SignupMethod } from "../../domain/devices";
 import type { Audience } from "../../domain/broadcasts";
+import type { EmailAudience, EmailMessage } from "../../domain/email-broadcasts";
 import type { StoredTopicPreferences } from "../../domain/notifications";
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "kysely";
 
@@ -230,6 +231,36 @@ export interface PushBroadcastDevicesTable {
   settled_at: Timestamp | null;
 }
 
+/** An email the admin wrote and sent to an audience; see migration 0018. */
+export interface EmailBroadcastsTable {
+  id: Generated<string>;
+  subject: string;
+  message: Json<EmailMessage>;
+  audience: Json<EmailAudience>;
+  /** Learners it went to, counted when it was sent. */
+  learners: number;
+  sent_by: string | null;
+  created_at: Generated<Date>;
+}
+
+/**
+ * What became of an email for one learner: still going out, handed to the mail
+ * provider, couldn't be delivered, or not sent (they turned optional emails off
+ * before it went).
+ */
+export type EmailBroadcastStatus = "pending" | "sent" | "failed" | "skipped";
+
+/** A learner an email is going to, and the outbox the email worker drains. */
+export interface EmailBroadcastRecipientsTable {
+  id: Generated<string>;
+  broadcast_id: string;
+  user_id: string;
+  status: Generated<EmailBroadcastStatus>;
+  attempts: Generated<number>;
+  next_at: Generated<Date>;
+  settled_at: Timestamp | null;
+}
+
 export interface PushSubscriptionsTable {
   id: Generated<string>;
   user_id: string;
@@ -312,6 +343,8 @@ export interface DB {
   push_subscriptions: PushSubscriptionsTable;
   push_broadcasts: PushBroadcastsTable;
   push_broadcast_devices: PushBroadcastDevicesTable;
+  email_broadcasts: EmailBroadcastsTable;
+  email_broadcast_recipients: EmailBroadcastRecipientsTable;
   job_leases: JobLeasesTable;
   league_cohorts: LeagueCohortsTable;
   league_members: LeagueMembersTable;

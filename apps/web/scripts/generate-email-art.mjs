@@ -1,7 +1,8 @@
 // Draws the header illustrations for FreeMathCamp's emails and rasterises them to
 // public/email/*.png (email clients don't render SVG). Every scene shares one
 // backdrop (the brand gradient, graph paper and a curve) so the set reads as a family.
-// Run with `pnpm --filter @fmc/web email-art` after changing a scene.
+// Run with `pnpm --filter @fmc/web email-art` after changing a scene; name scenes
+// to redraw only those (`pnpm --filter @fmc/web email-art news app`).
 import { mkdirSync } from "node:fs";
 import sharp from "sharp";
 
@@ -405,12 +406,83 @@ const scenes = {
         .join("")}
       ${sparkle(330, 120, 1.1)}${sparkle(820, 350, 0.9)}${sparkle(1080, 300, 0.7, MINT, 1)}`,
   },
+
+  // A megaphone: news from FreeMathCamp, in emails the admin writes.
+  news: {
+    colors: { from: INDIGO, to: "#b24ad6", glow: "#ffe2a8" },
+    art: `
+      <g transform="translate(560 232) rotate(-14)">
+        <g filter="url(#shadow)">
+          <path d="M-62 46 L-34 150 Q-28 170 -8 170 H10 Q32 170 26 148 L0 52 Z" fill="#c9c5f7"/>
+          <rect x="-178" y="-52" width="92" height="104" rx="26" fill="#e3e0fb"/>
+          <path d="M-128 -52 L92 -138 V138 L-128 52 Z" fill="#ffffff"/>
+          <rect x="78" y="-158" width="40" height="316" rx="20" fill="${AMBER}"/>
+        </g>
+        <g fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round">
+          <path d="M168 -62 Q206 0 168 62" stroke-opacity="0.95"/>
+          <path d="M222 -108 Q288 0 222 108" stroke-opacity="0.6"/>
+          <path d="M276 -152 Q368 0 276 152" stroke-opacity="0.3"/>
+        </g>
+      </g>
+      ${sparkle(330, 110, 1.2)}${sparkle(1000, 230, 0.8)}${sparkle(352, 352, 0.7, AMBER, 1)}${sparkle(836, 74, 0.7, MINT, 1)}`,
+  },
+
+  // A phone with the course on its screen and a download badge: get or update the iOS app.
+  app: {
+    colors: { from: NAVY, to: INDIGO },
+    art: `
+      <g transform="translate(600 236) rotate(6)" filter="url(#shadow)">
+        <rect x="-104" y="-180" width="208" height="360" rx="38" fill="#ffffff"/>
+        <rect x="-86" y="-160" width="172" height="320" rx="24" fill="#edebff"/>
+        <rect x="-34" y="-150" width="68" height="16" rx="8" fill="#ffffff"/>
+        <rect x="-64" y="-108" width="96" height="16" rx="8" fill="${INDIGO}"/>
+        <rect x="-64" y="-80" width="128" height="10" rx="5" fill="#c9c5f7"/>
+        <g transform="translate(0 16)">
+          <rect x="-64" y="-58" width="128" height="92" rx="14" fill="#ffffff"/>
+          <path d="M-44 12 L-18 -18 L4 4 L40 -34" fill="none" stroke="${ROSE}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="40" cy="-34" r="9" fill="${ROSE}"/>
+        </g>
+        <rect x="-64" y="70" width="128" height="14" rx="7" fill="#c9c5f7"/>
+        <rect x="-64" y="70" width="84" height="14" rx="7" fill="${MINT}"/>
+        <rect x="-64" y="102" width="128" height="34" rx="12" fill="${INDIGO}"/>
+      </g>
+      <g transform="translate(756 322)" filter="url(#shadow)">
+        <circle r="58" fill="${AMBER}"/><circle r="58" fill="none" stroke="#ffffff" stroke-width="8"/>
+        <path d="M0 -26 V18 M-20 0 L0 20 L20 0" fill="none" stroke="${NAVY}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      ${sparkle(398, 124, 1.2)}${sparkle(838, 110, 0.9)}${sparkle(410, 336, 0.7, MINT, 1)}`,
+  },
+
+  // Five stars, the middle one largest: asking for a rating.
+  rating: {
+    colors: { from: "#3f37c9", to: ROSE, glow: "#ffe2a8" },
+    art: `
+      ${[
+        [312, 266, 1.15, -10],
+        [452, 232, 1.5, -5],
+        [600, 208, 2, 0],
+        [748, 232, 1.5, 5],
+        [888, 266, 1.15, 10],
+      ]
+        .map(
+          ([x, y, s, r]) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})" filter="url(#shadow)">
+        <path d="M0 -46 L12 -16 L44 -16 L18 4 L28 36 L0 16 L-28 36 L-18 4 L-44 -16 L-12 -16 Z" fill="${AMBER}" stroke="#ffffff" stroke-width="${7 / s}" stroke-linejoin="round"/>
+      </g>`,
+        )
+        .join("")}
+      ${sparkle(226, 130, 1.1)}${sparkle(980, 124, 0.9)}${sparkle(600, 372, 0.8, MINT, 1)}${sparkle(1010, 340, 0.6)}`,
+  },
 };
 
 const out = new URL("../public/email/", import.meta.url);
 mkdirSync(out, { recursive: true });
 
+const only = process.argv.slice(2);
+const unknown = only.filter((name) => !(name in scenes));
+if (unknown.length) throw new Error(`No scene called ${unknown.join(", ")}. There's ${Object.keys(scenes).join(", ")}.`);
+
 for (const [name, { colors, art }] of Object.entries(scenes)) {
+  if (only.length && !only.includes(name)) continue;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${backdrop(colors)}${art}</g></svg>`;
   const file = new URL(`${name}.png`, out).pathname;
   const { size } = await sharp(Buffer.from(svg)).png({ compressionLevel: 9, palette: true, quality: 100, colors: 256, dither: 1, effort: 10 }).toFile(file);

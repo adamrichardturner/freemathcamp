@@ -5,6 +5,7 @@ import { makeRuntime, type AppServices } from "./http/runtime";
 import { hostname } from "node:os";
 import { deliverPendingEmail, deliverPendingPush, pruneNotifications, runReminders, withLease } from "./application/jobs";
 import { pruneCrashReports } from "./application/crash-reports";
+import { deliverBroadcastEmail } from "./application/email-broadcasts";
 import { settleFinishedWeeks } from "./application/leagues";
 import { PasswordResetTokenRepository, SessionRepository } from "./application/ports";
 import { createMigrator } from "./infrastructure/db/database";
@@ -58,6 +59,8 @@ const main = Effect.gen(function* () {
           every(5_000, deliverPendingPush),
           // Email outbox: security notices and re-engagement reminders.
           every(15_000, deliverPendingEmail),
+          // Emails the admin sent: a few at a time, on one instance, so a large send stays inside the mail provider's rate limit.
+          every(10_000, withLease("broadcast-email", holder, 3 * 60_000, deliverBroadcastEmail())),
           // Reminders: one instance at a time; each learner gets at most one nudge a day.
           every(10 * 60_000, withLease("reminders", holder, 9 * 60_000, Effect.suspend(() => runReminders()))),
           // Leagues: settle last week's cohorts soon after Monday 00:00 UTC (a no-op the rest of the week).

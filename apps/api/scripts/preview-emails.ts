@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { notices, TOPIC_EMAIL_LABEL, topicOf } from "../src/domain/notifications";
 import { planReminder, type ReminderSnapshot } from "../src/domain/reminders";
 import { courses } from "@fmc/curriculum";
-import { notificationEmail, passwordResetEmail, verificationEmail, type EmailProgress } from "../src/infrastructure/email/templates";
+import { announcementEmail, notificationEmail, passwordResetEmail, verificationEmail, type AnnouncementContent, type EmailProgress } from "../src/infrastructure/email/templates";
 
 const out = process.argv[2] ?? ".email-preview";
 const origin = process.argv[3] ?? "http://localhost:3000";
@@ -79,6 +79,41 @@ const drafts = [
 /** Kinds that carry an unsubscribe link: everything but account and security notices. */
 const OPTIONAL = /^(reminder_|weekly_summary|unit_mastered|course_milestone|problems_milestone|league_result)/;
 
+/** Emails written in the admin's Email Management: one that's optional, one sent as a notice. */
+const announcement = (message: AnnouncementContent, optional: boolean) =>
+  announcementEmail({
+    name,
+    message,
+    optional,
+    unsubscribe: `${origin}/unsubscribe?token=preview`,
+    oneClickUnsubscribe: `${origin}/api/email/unsubscribe?token=preview`,
+    settings: `${origin}/settings#notifications`,
+    origin,
+    progress,
+  });
+const whatsNew: AnnouncementContent = {
+  subject: "New in FreeMathCamp: challenge mode",
+  preheader: null,
+  eyebrow: "What's new",
+  heading: "A harder set, when you want one",
+  body: "We've added a new way to practise, and made a few things quicker.\n\n- **Challenge mode** for a harder set of problems\n- Reviews that fit the time you have\n- Lessons that open faster on a slow connection\n\nIt's all there the next time you open a lesson.",
+  art: "news",
+  button: { label: "Try it now", href: `${origin}/learn` },
+  greeting: true,
+  progress: true,
+};
+const maintenance: AnnouncementContent = {
+  subject: "FreeMathCamp will be offline for an hour on Sunday",
+  preheader: null,
+  eyebrow: "Service notice",
+  heading: "A short pause on Sunday morning",
+  body: "FreeMathCamp will be offline on Sunday from 6am to 7am UTC while we move to faster servers.\n\nYour progress and streak are safe: a day we're offline never breaks a streak.",
+  art: "security",
+  button: { label: "Open FreeMathCamp", href: `${origin}/learn` },
+  greeting: true,
+  progress: false,
+};
+
 const emails: [string, { subject: string; html: string }][] = [
   ["verification", verificationEmail({ name, link: `${origin}/verify-email?token=preview`, origin })],
   ["password-reset-link", passwordResetEmail({ name, link: `${origin}/reset-password?token=preview`, origin, progress })],
@@ -105,6 +140,8 @@ const emails: [string, { subject: string; html: string }][] = [
       }),
     ];
   }),
+  ["admin-whats-new", announcement(whatsNew, true)],
+  ["admin-service-notice", announcement(maintenance, false)],
 ];
 
 mkdirSync(out, { recursive: true });
