@@ -34,6 +34,7 @@ export function AdminPushView() {
     );
   if (!allowed || (overview.error instanceof ApiError && overview.error.status === 403)) return <NoAccess />;
   const reach = overview.data?.reach;
+  const total = overview.data?.learners;
 
   return (
     <div className="space-y-8">
@@ -44,9 +45,9 @@ export function AdminPushView() {
           {reach
             ? reach.learners === 0
               ? "No learner has push switched on yet. "
-              : `${learners(reach.learners)} ${reach.learners === 1 ? "has" : "have"} push on, across ${devicesByPlatform(reach)}. `
+              : `${total === undefined ? learners(reach.learners) : `${reach.learners.toLocaleString()} of ${learners(total)}`} ${reach.learners === 1 ? "has" : "have"} push on, across ${devicesByPlatform(reach)}. `
             : ""}
-          Whatever you send also waits in each learner&apos;s notification centre.
+          A push only reaches a learner who has turned notifications on, in the iOS app or in a browser. Whatever you send also waits in their notification centre.
         </p>
       </header>
 

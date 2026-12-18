@@ -89,6 +89,12 @@ rating" below).
 
 - **Everyone** with push on, **a segment**, or **chosen learners** found by
   name, email or username.
+- A push can only go to a learner with a device registered for it: someone
+  who allowed notifications in the iOS app (asked at the end of its welcome
+  tour, or in Settings) or switched them on in a browser. So "everyone" is
+  fewer than every account. The page says how many that is out of all
+  learners, and a learner with no device gets nothing, not even the copy in
+  the notification centre.
 - A segment picks devices (all, the iOS app, or browsers) and, for the iOS app,
   the app's version (exactly, this or earlier, this or later, earlier than,
   later than), the iOS version the same way, and iPhone or iPad. It can also

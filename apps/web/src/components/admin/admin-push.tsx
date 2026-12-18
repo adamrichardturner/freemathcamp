@@ -162,6 +162,9 @@ export function PushCompose({ overview }: { overview: BroadcastOverview | undefi
   });
   const counting = !!audience && (countedKey !== audienceKey || reach.isPlaceholderData || reach.isPending);
   const reached = audience && reach.data ? reach.data : null;
+  // "Everyone" is everyone a push can reach, which is fewer than everyone with an account: say how many, and who else is left out.
+  const everyone = mode === "everyone" && overview?.learners !== undefined && reached && !counting ? { pushOn: overview.reach.learners, of: overview.learners } : null;
+  const remindersOff = everyone && reached && respectReminders ? Math.max(0, everyone.pushOn - reached.learners) : 0;
 
   const send = useMutation({
     mutationFn: (v: { id: string; audience: BroadcastAudience; toMe: boolean }) =>
@@ -283,6 +286,12 @@ export function PushCompose({ overview }: { overview: BroadcastOverview | undefi
                   {reached.learners.toLocaleString()} <span className="text-base font-normal text-muted-foreground">{reached.learners === 1 ? "learner" : "learners"}</span>
                 </div>
                 <div className="text-xs text-muted-foreground">{reached.learners === 0 ? "Nobody with push on matches." : `On ${devicesByPlatform(reached)}.`}</div>
+                {everyone && (
+                  <p className="mt-2 border-t pt-2 text-xs text-muted-foreground">
+                    Everyone means everyone with push on: {everyone.pushOn.toLocaleString()} of {learners(everyone.of)}.
+                    {remindersOff > 0 && ` ${remindersOff.toLocaleString()} of them turned reminders off, so ${remindersOff === 1 ? "is" : "are"} left out.`}
+                  </p>
+                )}
               </div>
             )}
             {unreachable.length > 0 && (

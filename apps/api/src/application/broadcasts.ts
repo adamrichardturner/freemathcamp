@@ -61,6 +61,8 @@ export const broadcastOverview = Effect.gen(function* () {
   return {
     /** Everyone with push on, whatever the audience. */
     reach: tally(everyone),
+    /** Every learner with an account, with push on or not: what those with push on are out of. */
+    learners: yield* repo.learners(),
     /** Whether this server is set up to push to each platform at all. */
     channels: gateway.enabled,
     /** Versions of the iOS app and of iOS in use, newest first. */

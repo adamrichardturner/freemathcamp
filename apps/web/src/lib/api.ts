@@ -538,6 +538,8 @@ export interface BroadcastDetail {
 export interface BroadcastOverview {
   /** Everyone with push on, whatever the audience. */
   reach: BroadcastReach;
+  /** Every learner with an account, with push on or not. Absent while the API is a release behind this page: the two deploy separately. */
+  learners?: number;
   /** Whether the server is set up to push to each platform at all. */
   channels: { web: boolean; ios: boolean };
   /** Versions of the iOS app and of iOS in use, newest first. */
