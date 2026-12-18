@@ -4,7 +4,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, usePathname, typ
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Appearance, LogBox, Pressable, Text, View, useColorScheme } from "react-native";
+import { AppState, Appearance, Linking, LogBox, Pressable, Text, View, useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ConnectionScreen } from "@/components/connection";
 import { Toaster } from "@/components/toaster";
@@ -12,7 +12,7 @@ import { markInput, useActivityTracker, useTimezoneSync } from "@/lib/activity";
 import { ApiError, api, session, setUnauthorizedHandler, type User } from "@/lib/api";
 import { loadAppearance } from "@/lib/appearance";
 import { breadcrumbs, reportError, startCrashReporting } from "@/lib/crash-reports";
-import { appHref, pendingLink } from "@/lib/links";
+import { linkTarget, pendingLink } from "@/lib/links";
 import { isOnline, useConnection } from "@/lib/network";
 import { keys, switchUser, useApplyUser, useNotificationCounts, useSession, useSessionUnknown } from "@/lib/queries";
 import { pushData, registerPush, setBadge, watchPushToken } from "@/lib/push";
@@ -186,7 +186,7 @@ function App() {
   }, [settled]);
   const home = settled && rested;
 
-  // Opening a push marks it read and goes where it points.
+  // Opening a push marks it read and goes where it points: a screen here, or out of the app (to the App Store, say).
   const openedPush = useRef<string | null>(null);
   useEffect(() => {
     if (!home) return;
@@ -198,7 +198,9 @@ function App() {
       try {
         const { id, href } = pushData(r);
         if (id) void api.patch(`/me/notifications/${id}`, { read: true }).then(() => qc.invalidateQueries({ queryKey: keys.notifications })).catch(() => {});
-        router.push(appHref(href));
+        const target = linkTarget(href);
+        if ("url" in target) void Linking.openURL(target.url).catch((e) => reportError("js_error", e, { during: "opening a push's link" }));
+        else router.push(target.screen);
       } catch (e) {
         reportError("js_error", e, { during: "opening a push" });
       }

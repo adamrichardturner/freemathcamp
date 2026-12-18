@@ -47,6 +47,19 @@ export const siteLinkPath = (url: string): string | null => {
 };
 
 /**
+ * Where a notification's link leads: a screen of the app, for a site path or a
+ * link to the site, or an address outside the app, such as its App Store
+ * listing. Only https leads out; anything else unknown opens the home tab.
+ */
+export const linkTarget = (link: string | null | undefined): { screen: Href } | { url: string } => {
+  if (link && /^https:\/\/[^/?#\s]/i.test(link)) {
+    const path = siteLinkPath(link);
+    return path === null ? { url: link } : { screen: path as Href };
+  }
+  return { screen: appHref(link) };
+};
+
+/**
  * A link that opened the app from cold. The app starts on the home tab and
  * pushes this once the learner is signed in, so Back leads somewhere and a
  * signed-out learner still lands on the lesson after signing in.

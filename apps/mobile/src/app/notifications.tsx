@@ -1,13 +1,13 @@
 import { router, Stack } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FlatList, Linking, Pressable, StyleSheet, View } from "react-native";
 import { ChipTabs } from "@/components/chip-tabs";
 import { ConnectionError } from "@/components/connection";
 import { Empty, Icon, IconChip, Text, type SymbolName } from "@/components/ui";
 import type { AppNotification, NotificationFilter } from "@/lib/api";
 import { relative } from "@/lib/format";
-import { appHref } from "@/lib/links";
+import { linkTarget } from "@/lib/links";
 import { useNotificationActions, useNotifications } from "@/lib/queries";
 import { alpha, useTheme, type Tone } from "@/lib/theme";
 import { useLayout, widths } from "@/lib/layout";
@@ -18,6 +18,8 @@ const CATEGORY: Record<AppNotification["category"], { icon: SymbolName; tone: To
   progress: { icon: "star.fill", tone: "success" },
   reminder: { icon: "clock.fill", tone: "warning" },
 };
+/** A message the team wrote by hand and sent out. */
+const ANNOUNCEMENT: (typeof CATEGORY)[keyof typeof CATEGORY] = { icon: "megaphone.fill", tone: "primary" };
 
 /** The web's notification centre: all, unread and kept, with keep and dismiss on each. */
 export default function Notifications() {
@@ -36,10 +38,12 @@ export default function Notifications() {
 
   const open = (n: AppNotification) => {
     if (!n.read) actions.markRead.mutate({ id: n.id, read: true });
-    if (n.href) {
-      router.back();
-      router.push(appHref(n.href));
-    }
+    if (!n.href) return;
+    const target = linkTarget(n.href);
+    // A link out of the app (the App Store, say) leaves this list as it is, to come back to.
+    if ("url" in target) return void Linking.openURL(target.url).catch(() => {});
+    router.back();
+    router.push(target.screen);
   };
 
   const pad = sides(widths.readable);
@@ -98,7 +102,7 @@ export default function Notifications() {
         }
         ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator /> : undefined}
         renderItem={({ item: n }) => {
-          const cat = CATEGORY[n.category];
+          const cat = n.kind === "announcement" ? ANNOUNCEMENT : CATEGORY[n.category];
           return (
             <Pressable onPress={() => open(n)} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
               <View style={{ flexDirection: "row", gap: 12, padding: 14, borderRadius: 18, borderCurve: "continuous", borderWidth: 1, borderColor: n.read ? c.border : alpha(c.primary, 0.3), backgroundColor: n.read ? c.card : alpha(c.primary, 0.05) }}>

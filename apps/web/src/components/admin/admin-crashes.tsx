@@ -11,7 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api, type CrashKind, type CrashReport } from "@/lib/api";
 import { relative } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { adminKeys } from "./admin-view";
+import { adminKeys } from "./admin-shared";
 
 type Filter = "all" | CrashKind;
 const FILTERS: [Filter, string][] = [

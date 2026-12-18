@@ -4,13 +4,14 @@ import { AppConfig } from "../config/config";
 import { resolveTopics, TOPIC_EMAIL_LABEL, topicOf, type NotificationKind } from "../domain/notifications";
 import { inReminderWindow, localClock, isValidTimeZone, planReminder } from "../domain/reminders";
 import { notificationEmail } from "../infrastructure/email/templates";
-import type { Notification } from "../infrastructure/db/schema";
+import type { BroadcastDeviceStatus, Notification } from "../infrastructure/db/schema";
 import { streaks } from "./analytics";
 import { emailProgress } from "./email-progress";
 import { learnerQueues } from "./learning";
 import { channelsFor, notify } from "./notifications";
 import {
   AnalyticsRepository,
+  BroadcastRepository,
   EmailSender,
   JobLeaseRepository,
   NotificationRepository,
@@ -28,20 +29,34 @@ const PUSH_STALE_MS = 24 * 3_600_000;
 
 /**
  * Drains the push outbox: each pending notification goes to every device the
- * learner registered. Transient failures retry with backoff; endpoints the push
- * service reports as gone are deleted. Safe to run on several instances at once.
+ * learner registered, or, for a push the admin sent, to the devices it was
+ * aimed at (the iOS app, a range of app versions), with what became of it on
+ * each one kept for the admin to see. Transient failures retry with backoff;
+ * endpoints the push service reports as gone are deleted. Safe to run on
+ * several instances at once.
  */
 export const deliverPendingPush = Effect.gen(function* () {
   const repo = yield* NotificationRepository;
   const subscriptions = yield* PushSubscriptionRepository;
   const gateway = yield* PushGateway;
+  const broadcasts = yield* BroadcastRepository;
   const batch = yield* repo.claimPush(50, 2 * 60_000);
   const badges = new Map<string, number>();
 
   const deliver = (n: Notification) =>
     Effect.gen(function* () {
-      if (n.dismissed_at || n.read_at || Date.now() - n.created_at.getTime() > PUSH_STALE_MS) return yield* repo.finishPush(n.id, "skipped");
-      const subs = yield* subscriptions.listForUser(n.user_id);
+      const broadcast = n.broadcast_id;
+      /** Closes the record of a broadcast on the learner's devices that are still waiting for it. */
+      const settleRest = (status: BroadcastDeviceStatus) => (broadcast ? broadcasts.settleRest(broadcast, n.user_id, status) : Effect.void);
+      if (n.dismissed_at || n.read_at || Date.now() - n.created_at.getTime() > PUSH_STALE_MS) {
+        yield* settleRest("skipped");
+        return yield* repo.finishPush(n.id, "skipped");
+      }
+      const registered = yield* subscriptions.listForUser(n.user_id);
+      const aimed = broadcast ? yield* broadcasts.awaiting(broadcast, n.user_id) : null;
+      const subs = aimed ? registered.filter((s) => aimed.includes(s.id)) : registered;
+      // A device that signed out or changed its token since the push was sent can't be reached any more.
+      if (broadcast && aimed) yield* Effect.forEach(aimed.filter((id) => !subs.some((s) => s.id === id)), (id) => broadcasts.settleDevice(broadcast, id, "gone"), { discard: true });
       if (subs.length === 0) return yield* repo.finishPush(n.id, "skipped");
       if (!badges.has(n.user_id)) badges.set(n.user_id, (yield* repo.counts(n.user_id)).unread);
       const message = { id: n.id, kind: n.kind, category: n.category, title: n.title, body: n.body, href: n.href, badge: badges.get(n.user_id) ?? 0 };
@@ -53,13 +68,16 @@ export const deliverPendingPush = Effect.gen(function* () {
             Effect.tap((r: PushResult) =>
               r === "gone" ? subscriptions.deleteById(sub.id) : r === "unsupported" ? Effect.void : subscriptions.recordResult(sub.id, r === "ok"),
             ),
+            // "retry" stays open: it's tried again below, or closed as failed when there are no tries left.
+            Effect.tap((r: PushResult) => (broadcast && r !== "retry" ? broadcasts.settleDevice(broadcast, sub.id, r === "ok" ? "sent" : r === "gone" ? "gone" : "skipped") : Effect.void)),
           ),
         { concurrency: 4 },
       );
-      if (results.includes("ok")) return yield* repo.finishPush(n.id, "sent");
-      if (results.includes("retry") && n.push_attempts < MAX_PUSH_ATTEMPTS)
+      if (!results.includes("ok") && results.includes("retry") && n.push_attempts < MAX_PUSH_ATTEMPTS)
         return yield* repo.finishPush(n.id, "pending", new Date(Date.now() + 30_000 * 2 ** n.push_attempts));
-      return yield* repo.finishPush(n.id, results.includes("retry") ? "failed" : "skipped");
+      // Once the push has reached one of the learner's devices it isn't sent again, so a device that needed another try doesn't get it.
+      yield* settleRest("failed");
+      return yield* repo.finishPush(n.id, results.includes("ok") ? "sent" : results.includes("retry") ? "failed" : "skipped");
     }).pipe(Effect.catchAll((e) => Effect.logWarning(`push for ${n.id} failed`, e)));
 
   yield* Effect.forEach(batch, deliver, { concurrency: 8, discard: true });

@@ -1,6 +1,7 @@
 import { LEARNING_MODES } from "@fmc/curriculum";
 import { Effect, ParseResult, Schema } from "effect";
 import { ValidationError } from "../domain/errors";
+import { isPushLink, PRACTISED, VERSION_OPS } from "../domain/broadcasts";
 import { TOPIC_IDS, type NotificationTopic } from "../domain/notifications";
 
 /** Decodes untrusted input, failing with a readable ValidationError. */
@@ -165,3 +166,41 @@ export const AdminUserCourseParams = Schema.Struct({ id: Schema.UUID, courseId: 
 /** Without a password, a temporary one is generated. */
 export const AdminPasswordBody = Schema.Struct({ password: Schema.optional(Password) });
 export const AdminDeleteBody = Schema.Struct({ confirmEmail: Schema.String.pipe(Schema.maxLength(254)) });
+
+/* ---- Admin: pushes sent by hand ---- */
+
+const VersionRule = Schema.Struct({
+  op: Schema.Literal(...VERSION_OPS),
+  version: Schema.String.pipe(Schema.pattern(/^\d{1,5}(\.\d{1,5}){0,3}$/, { message: () => "Versions look like 1.5 or 1.5.2." })),
+});
+/** Who a push goes to; see Audience in domain/broadcasts.ts. */
+export const BroadcastAudience = Schema.Struct({
+  userIds: Schema.optional(Schema.Array(Schema.UUID).pipe(Schema.maxItems(500, { message: () => "Choose at most 500 learners, or use a segment." }))),
+  platform: Schema.optionalWith(Schema.Literal("all", "ios", "web"), { default: () => "all" as const }),
+  appVersion: Schema.optional(VersionRule),
+  osVersion: Schema.optional(VersionRule),
+  deviceKind: Schema.optional(Schema.Literal("phone", "tablet")),
+  practised: Schema.optional(Schema.Literal(...PRACTISED)),
+  respectReminders: Schema.optionalWith(Schema.Boolean, { default: () => true }),
+});
+export const BroadcastAudienceBody = Schema.Struct({ audience: BroadcastAudience });
+/** Where a tap leads: a page of the site or an https address elsewhere; see isPushLink. */
+const PushLink = Schema.String.pipe(
+  Schema.maxLength(300),
+  Schema.filter(isPushLink, { message: () => "Links are a path on the site, such as /learn, or an https:// address." }),
+);
+export const BroadcastParams = Schema.Struct({ id: Schema.UUID });
+/** Paging and search through the learners a broadcast went to. */
+export const BroadcastRecipientsQuery = Schema.Struct({
+  q: Schema.optionalWith(Schema.String.pipe(Schema.maxLength(100)), { default: () => "" }),
+  page: Schema.optionalWith(Schema.NumberFromString.pipe(Schema.int(), Schema.between(1, 10_000)), { default: () => 1 }),
+  pageSize: Schema.optionalWith(Schema.NumberFromString.pipe(Schema.int(), Schema.between(1, 100)), { default: () => 25 }),
+});
+export const BroadcastBody = Schema.Struct({
+  /** Made up by the sender, so a request that's retried can't send the push twice. */
+  id: Schema.optional(Schema.UUID),
+  title: trimmed(80).pipe(Schema.minLength(1, { message: () => "Give the push a title." })),
+  body: trimmed(300).pipe(Schema.minLength(1, { message: () => "Write the message." })),
+  href: Schema.optionalWith(Schema.NullOr(PushLink), { default: () => null }),
+  audience: BroadcastAudience,
+});

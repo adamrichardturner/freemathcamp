@@ -20,7 +20,7 @@ import { COURSE_ID } from "@/lib/course";
 import { duration, minutes, pct, relative } from "@/lib/format";
 import { TimeChart, UnitToggle, useTimeUnit } from "@/components/app/time-chart";
 import { cn } from "@/lib/utils";
-import { adminKeys } from "./admin-view";
+import { adminKeys } from "./admin-shared";
 
 const PAGE_SIZE = 20;
 const errorMessage = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);

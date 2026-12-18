@@ -23,6 +23,8 @@ const KINDS = {
   password_reset: "account",
   sessions_revoked: "account",
   progress_reset: "account",
+  // A push the admin wrote by hand (application/broadcasts.ts). Never emailed.
+  announcement: "account",
   // Course progress.
   lesson_completed: "progress",
   lesson_mastered: "progress",

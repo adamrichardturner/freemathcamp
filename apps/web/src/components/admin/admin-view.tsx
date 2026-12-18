@@ -1,9 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Activity, Clock, ShieldAlert, Target, TrendingUp, Users } from "lucide-react";
+import { Activity, ArrowRight, Clock, Megaphone, Target, TrendingUp, Users } from "lucide-react";
 import { ButtonLink } from "@/components/app/button-link";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSession } from "@/hooks/queries";
@@ -12,14 +11,8 @@ import { COURSE_ID } from "@/lib/course";
 import { duration, pct } from "@/lib/format";
 import { AdminCharts, AdminTime, LessonTable } from "./admin-charts";
 import { AdminCrashes } from "./admin-crashes";
+import { adminKeys, AdminNav, NoAccess } from "./admin-shared";
 import { AdminUsers } from "./admin-users";
-
-export const adminKeys = {
-  overview: ["admin", "overview", COURSE_ID] as const,
-  users: (q: string, page: number, platform = "all") => ["admin", "users", q, page, platform] as const,
-  user: (id: string) => ["admin", "user", id] as const,
-  crashes: (kind: string) => ["admin", "crashes", kind] as const,
-};
 
 /**
  * The admin panel. The page is hidden from everyone but the admin, but that's
@@ -40,7 +33,7 @@ export function AdminView() {
   return (
     <div className="space-y-8">
       <header className="space-y-2">
-        <Badge variant="secondary">Admin</Badge>
+        <AdminNav current="/admin" />
         <h1 className="font-display text-4xl sm:text-5xl">Who is learning</h1>
         <p className="max-w-2xl text-muted-foreground">
           {t.users.toLocaleString()} {t.users === 1 ? "account" : "accounts"}, {t.active7.toLocaleString()} practised in the last 7 days, and {pct(t.accuracy)} of{" "}
@@ -54,6 +47,21 @@ export function AdminView() {
         <Kpi icon={Target} label="Problems solved" value={t.problems.toLocaleString()} sub={`${t.sessionsCompleted.toLocaleString()} sessions completed`} />
         <Kpi icon={TrendingUp} label="First-try accuracy" value={pct(t.accuracy)} sub={`${t.cleanSolves.toLocaleString()} clean solves`} />
       </section>
+
+      <Card className="py-4">
+        <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+            <Megaphone className="size-5" />
+          </span>
+          <div className="min-w-48 flex-1">
+            <h2 className="font-semibold">Push Management</h2>
+            <p className="text-sm text-muted-foreground">Write a push, send it to everyone, a segment or chosen learners, and see which accounts and devices each one went to.</p>
+          </div>
+          <ButtonLink href="/admin/push" variant="outline">
+            Open <ArrowRight />
+          </ButtonLink>
+        </CardContent>
+      </Card>
 
       <AdminTime time={overview.data.time} />
       <AdminCharts overview={overview.data} />
@@ -79,19 +87,6 @@ function Kpi({ icon: Icon, label, value, sub }: { icon: typeof Users; label: str
         <div className="text-xs text-muted-foreground">{sub}</div>
       </CardContent>
     </Card>
-  );
-}
-
-function NoAccess() {
-  return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-20 text-center">
-      <span className="grid size-14 place-items-center rounded-2xl bg-muted text-muted-foreground">
-        <ShieldAlert className="size-7" />
-      </span>
-      <h1 className="font-display text-4xl">No access</h1>
-      <p className="text-muted-foreground">This page is only available to the FreeMathCamp team.</p>
-      <ButtonLink href="/learn">Back to your dashboard</ButtonLink>
-    </div>
   );
 }
 

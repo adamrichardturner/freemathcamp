@@ -1,5 +1,6 @@
 import type { LearningMode } from "@fmc/curriculum";
 import type { ClientPlatform, SignupMethod } from "../../domain/devices";
+import type { Audience } from "../../domain/broadcasts";
 import type { StoredTopicPreferences } from "../../domain/notifications";
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "kysely";
 
@@ -189,9 +190,45 @@ export interface NotificationsTable {
   email_status: Generated<PushStatus>;
   email_attempts: Generated<number>;
   email_next_at: Generated<Date>;
+  /** The admin's push this came from, if it did; its audience says which devices get it. */
+  broadcast_id: string | null;
+}
+
+/** A push the admin wrote and sent to an audience; see migration 0017. */
+export interface PushBroadcastsTable {
+  id: Generated<string>;
+  title: string;
+  body: string;
+  href: string | null;
+  audience: Json<Audience>;
+  /** Learners and devices it went to, counted when it was sent. */
+  learners: number;
+  devices: number;
+  sent_by: string | null;
+  created_at: Generated<Date>;
 }
 
 export type PushPlatform = "web" | "ios";
+
+/**
+ * What became of a push on one device: still going out, pushed, couldn't be
+ * delivered, the device is no longer registered, or it wasn't tried (the
+ * learner had read it already, or this server can't push to that platform).
+ */
+export type BroadcastDeviceStatus = "pending" | "sent" | "failed" | "gone" | "skipped";
+
+/** A device a broadcast was aimed at, as it described itself when the push was sent. */
+export interface PushBroadcastDevicesTable {
+  id: Generated<string>;
+  broadcast_id: string;
+  user_id: string;
+  /** The push_subscriptions row at the time; it may have gone since. */
+  subscription_id: string;
+  platform: PushPlatform;
+  user_agent: string | null;
+  status: Generated<BroadcastDeviceStatus>;
+  settled_at: Timestamp | null;
+}
 
 export interface PushSubscriptionsTable {
   id: Generated<string>;
@@ -273,6 +310,8 @@ export interface DB {
   attempts: AttemptsTable;
   notifications: NotificationsTable;
   push_subscriptions: PushSubscriptionsTable;
+  push_broadcasts: PushBroadcastsTable;
+  push_broadcast_devices: PushBroadcastDevicesTable;
   job_leases: JobLeasesTable;
   league_cohorts: LeagueCohortsTable;
   league_members: LeagueMembersTable;

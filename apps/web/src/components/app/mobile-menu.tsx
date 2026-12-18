@@ -1,10 +1,11 @@
 "use client";
 
-import { Bell, BookMarked, BookOpen, ChartLine, CircleHelp, Compass, Cpu, House, LayoutDashboard, Loader2, Lock, LogOut, Map as MapIcon, Menu, Moon, Settings, ShieldCheck, Sparkles, Sun, Trophy, X } from "lucide-react";
+import { Bell, BookMarked, BookOpen, ChartLine, CircleHelp, Compass, Cpu, House, LayoutDashboard, Loader2, Lock, LogOut, Map as MapIcon, Menu, Moon, Settings, Sparkles, Sun, Trophy, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { ADMIN_PAGES } from "@/components/admin/admin-shared";
 import { LogoMark } from "@/components/app/logo";
 import { openOnboarding } from "@/components/app/onboarding";
 import { UnitIcon } from "@/components/app/unit-icon";
@@ -57,9 +58,8 @@ const accountLinks: MenuLink[] = [
   { href: "/settings", label: "Settings", detail: "Profile, goals, sounds and more", icon: Settings },
 ];
 
-const adminLink: MenuLink = { href: "/admin", label: "Admin", detail: "Analytics and accounts", icon: ShieldCheck };
-
-const isCurrent = (href: string, pathname: string) => pathname === href || (href !== "/" && href !== COURSE_PATH && pathname.startsWith(`${href}/`));
+/** Pages with their own entry for a page beneath them ("/admin" and "/admin/push") are current only on the page itself. */
+const isCurrent = (href: string, pathname: string) => pathname === href || (href !== "/" && href !== COURSE_PATH && href !== "/admin" && pathname.startsWith(`${href}/`));
 
 const itemClass = (current: boolean) =>
   cn(
@@ -283,7 +283,7 @@ export function MobileMenu() {
   const onCourse = pathname === COURSE_PATH;
   const lessonId = pathname.startsWith(`${COURSE_PATH}/`) ? pathname.slice(COURSE_PATH.length + 1) : null;
   const section = onHome ? { id: "mobile-menu-page", label: "On this page", links: pageLinks } : onCourse ? { id: "mobile-menu-units", label: "Units", links: unitLinks } : null;
-  const explore = signedIn ? (user?.isAdmin ? [...accountLinks, adminLink] : accountLinks) : onHome ? [courseLink, articlesLink] : [homeLink, courseLink, articlesLink];
+  const explore = signedIn ? (accountLinks) : onHome ? [courseLink, articlesLink] : [homeLink, courseLink, articlesLink];
 
   return (
     <Sheet
@@ -371,6 +371,16 @@ export function MobileMenu() {
               )}
             </ul>
           </nav>
+          {signedIn && user?.isAdmin && (
+            <nav aria-labelledby="mobile-menu-admin">
+              <MenuLabel id="mobile-menu-admin">Administration</MenuLabel>
+              <ul className="mt-2 space-y-1">
+                {ADMIN_PAGES.map((page) => (
+                  <RouteLink key={page.href} link={page} current={isCurrent(page.href, pathname)} onSelect={close} />
+                ))}
+              </ul>
+            </nav>
+          )}
         </div>
 
         <SheetFooter className="mt-0 gap-3 border-t p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">

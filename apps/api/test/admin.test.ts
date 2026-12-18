@@ -1,3 +1,4 @@
+import { randomBytes, randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { handle } from "./helpers";
@@ -77,6 +78,10 @@ describe.skipIf(!enabled)("admin API", () => {
       ["post", `/api/admin/users/${id}/password`, {}],
       ["post", `/api/admin/users/${id}/reset-progress`, { courseId: "foundations" }],
       ["delete", `/api/admin/users/${id}`, { confirmEmail: "x@example.com" }],
+      ["get", "/api/admin/push"],
+      ["post", "/api/admin/push/audience", { audience: { userIds: [id] } }],
+      ["get", `/api/admin/push/${id}`],
+      ["post", "/api/admin/push", { title: "Hello", body: "From someone who isn't the admin.", audience: { userIds: [id] } }],
     ] as const;
 
   it("refuses signed-out callers on every route", async () => {
@@ -99,6 +104,116 @@ describe.skipIf(!enabled)("admin API", () => {
     }
     // The target can still sign in with the original password.
     expect((await request(app).post("/api/auth/login").set("Origin", ORIGIN).send({ email: target.email, password: PASSWORD })).status).toBe(200);
+  });
+
+  it("sends a push to the learners and devices an audience picks", async () => {
+    const hex = () => randomBytes(32).toString("hex");
+    const appAgent = (version: string, device = "iPhone 16 Pro", kind = "phone") => `FreeMathCamp/${version} iOS (${device}; iOS 18.1; ${kind})`;
+    const pushOn = (agent: Awaited<ReturnType<typeof signUp>>["agent"], userAgent: string, body: object) =>
+      agent.post("/api/me/push/subscriptions").set("Origin", ORIGIN).set("User-Agent", userAgent).send(body);
+    const browser = () => ({ platform: "web", endpoint: `https://fcm.googleapis.com/fcm/send/${hex()}`, keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" } });
+
+    // One learner on an older app and in a browser, one on the newest app on an iPad, one in a browser with reminders off.
+    const older = await signUp();
+    const newer = await signUp();
+    const quiet = await signUp();
+    expect((await pushOn(older.agent, appAgent("1.5.1"), { platform: "ios", token: hex() })).status).toBe(201);
+    expect((await pushOn(older.agent, "Mozilla/5.0 (Macintosh) Chrome/131.0 Safari/537.36", browser())).status).toBe(201);
+    expect((await pushOn(newer.agent, appAgent("1.6.0", "iPad Air", "tablet"), { platform: "ios", token: hex() })).status).toBe(201);
+    expect((await pushOn(quiet.agent, "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0 Safari/537.36", browser())).status).toBe(201);
+    await db.updateTable("users").set({ notify_reminders: false }).where("id", "=", quiet.id).execute();
+
+    // Counted among these three, so other tests' accounts don't change the numbers.
+    const userIds = [older.id, newer.id, quiet.id];
+    const count = async (audience: object) => (await asAdmin("post", "/api/admin/push/audience", { audience: { userIds, ...audience } })).body;
+    expect(await count({})).toEqual({ learners: 2, ios: 2, web: 1 });
+    expect(await count({ respectReminders: false })).toEqual({ learners: 3, ios: 2, web: 2 });
+    expect(await count({ platform: "web", respectReminders: false })).toEqual({ learners: 2, ios: 0, web: 2 });
+    expect(await count({ platform: "ios", appVersion: { op: "lte", version: "1.5.2" } })).toEqual({ learners: 1, ios: 1, web: 0 });
+    expect(await count({ platform: "ios", appVersion: { op: "gt", version: "1.5.2" } })).toEqual({ learners: 1, ios: 1, web: 0 });
+    expect(await count({ platform: "ios", appVersion: { op: "eq", version: "1.6" } })).toEqual({ learners: 1, ios: 1, web: 0 });
+    expect(await count({ platform: "ios", osVersion: { op: "gte", version: "18" }, deviceKind: "tablet" })).toEqual({ learners: 1, ios: 1, web: 0 });
+    expect(await count({ platform: "ios", appVersion: { op: "lt", version: "1.0" } })).toEqual({ learners: 0, ios: 0, web: 0 });
+    // Nobody here has practised yet.
+    expect(await count({ practised: "never", respectReminders: false })).toMatchObject({ learners: 3 });
+    expect(await count({ practised: "inactive30", respectReminders: false })).toMatchObject({ learners: 3 });
+    expect(await count({ practised: "active30", respectReminders: false })).toMatchObject({ learners: 0 });
+
+    // An audience that can't mean anything, a link off the site and an empty message are all refused.
+    const message = { title: "  Version 1.6 is here  ", body: "Update for the new practice modes.", href: "/learn" };
+    const olderApps = { userIds, platform: "ios", appVersion: { op: "lte", version: "1.5.2" } };
+    expect((await asAdmin("post", "/api/admin/push/audience", { audience: { appVersion: { op: "lte", version: "1.5.2" } } })).status).toBe(400);
+    expect((await asAdmin("post", "/api/admin/push/audience", { audience: { platform: "ios", appVersion: { op: "lte", version: "newest" } } })).status).toBe(400);
+    for (const href of ["//evil.example", "http://insecure.example", "/\\evil.example", "learn", "javascript:alert(1)"])
+      expect((await asAdmin("post", "/api/admin/push", { ...message, href, audience: olderApps })).status, href).toBe(400);
+    expect((await asAdmin("post", "/api/admin/push", { ...message, title: "   ", audience: olderApps })).status).toBe(400);
+    const nobody = await asAdmin("post", "/api/admin/push", { ...message, audience: { ...olderApps, appVersion: { op: "lt", version: "1.0" } } });
+    expect(nobody.status).toBe(400);
+    expect(nobody.body.error.message).toMatch(/Nobody/);
+
+    // Sending stores one notification for the one learner it reaches, to be pushed but never emailed.
+    const id = randomUUID();
+    const sent = await asAdmin("post", "/api/admin/push", { id, ...message, audience: olderApps });
+    expect(sent.status).toBe(201);
+    expect(sent.body).toEqual({ id, learners: 1, devices: 1, duplicate: false });
+    const stored = await db.selectFrom("notifications").select(["user_id", "kind", "category", "title", "href", "email_status"]).where("broadcast_id", "=", id).execute();
+    expect(stored).toEqual([{ user_id: older.id, kind: "announcement", category: "account", title: "Version 1.6 is here", href: "/learn", email_status: "skipped" }]);
+    const centre = (await older.agent.get("/api/me/notifications")).body.items as { kind: string; title: string }[];
+    expect(centre.find((n) => n.kind === "announcement")).toMatchObject({ title: "Version 1.6 is here", body: message.body, href: "/learn", read: false });
+    expect(((await newer.agent.get("/api/me/notifications")).body.items as { kind: string }[]).some((n) => n.kind === "announcement")).toBe(false);
+
+    // A tap can also lead off the site: to the App Store listing for an update, or straight to writing a review there.
+    const store = "https://apps.apple.com/app/freemathcamp/id6829382170";
+    const update = await asAdmin("post", "/api/admin/push", { title: "Time to update", body: "Version 1.6 is in the App Store.", href: store, audience: olderApps });
+    expect(update.status).toBe(201);
+    expect(((await older.agent.get("/api/me/notifications")).body.items as { title: string; href: string }[]).find((n) => n.title === "Time to update")).toMatchObject({ href: store });
+    const review = `${store}?action=write-review`;
+    expect((await asAdmin("post", "/api/admin/push", { title: "Enjoying FreeMathCamp?", body: "A rating helps other learners find it.", href: review, audience: olderApps })).status).toBe(201);
+    expect(((await older.agent.get("/api/me/notifications")).body.items as { title: string; href: string }[]).find((n) => n.title === "Enjoying FreeMathCamp?")).toMatchObject({ href: review });
+
+    // The same request again (a retry after a timeout, say) sends nothing more.
+    expect((await asAdmin("post", "/api/admin/push", { id, ...message, audience: olderApps })).body).toMatchObject({ id, duplicate: true });
+    expect(await db.selectFrom("notifications").select("id").where("broadcast_id", "=", id).execute()).toHaveLength(1);
+
+    // It's in the history with who it was aimed at; chosen learners are counted, not listed.
+    const overview = await asAdmin("get", "/api/admin/push");
+    expect(overview.status).toBe(200);
+    type Delivery = Record<"pending" | "sent" | "failed" | "gone" | "skipped" | "opened", number>;
+    const listed = (overview.body.broadcasts as { id: string; delivery: Delivery }[]).find((b) => b.id === id)!;
+    expect(listed).toMatchObject({ title: "Version 1.6 is here", href: "/learn", learners: 1, devices: 1, audience: { platform: "ios", appVersion: { op: "lte", version: "1.5.2" }, chosen: 3, respectReminders: true } });
+    expect(listed).not.toHaveProperty("audience.userIds");
+    // One device, whichever state the push worker (another test may be running it) has left it in; nobody has opened it yet.
+    const { opened, ...byDevice } = listed.delivery;
+    expect(Object.values(byDevice).reduce((a, b) => a + b, 0)).toBe(1);
+    expect(opened).toBe(0);
+    expect(overview.body.reach.learners).toBeGreaterThanOrEqual(3);
+    expect((overview.body.appVersions as { version: string }[]).map((v) => v.version)).toEqual(expect.arrayContaining(["1.6.0", "1.5.1"]));
+    expect(overview.body.osVersions).toEqual(expect.arrayContaining([expect.objectContaining({ version: "18.1" })]));
+
+    // Each push lists the accounts it went to and the devices it was aimed at on each: the older app here, not that learner's browser.
+    const detail = await asAdmin("get", `/api/admin/push/${id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body).toMatchObject({
+      broadcast: { id, title: "Version 1.6 is here", learners: 1, devices: 1 },
+      total: 1,
+      page: 1,
+      recipients: [{ id: older.id, name: "Learner", email: older.email, openedAt: null, devices: [{ platform: "ios", label: "iPhone 16 Pro · iOS 18.1 · app 1.5.1" }] }],
+    });
+    expect(detail.body.recipients[0].devices).toHaveLength(1);
+    expect(["pending", "sent"]).toContain(detail.body.recipients[0].devices[0].status);
+    expect(detail.body).not.toHaveProperty("broadcast.audience.userIds");
+
+    // Once the learner reads it, the admin sees that it was opened.
+    const mine = ((await older.agent.get("/api/me/notifications")).body.items as { id: string; title: string }[]).find((n) => n.title === "Version 1.6 is here")!;
+    expect((await older.agent.patch(`/api/me/notifications/${mine.id}`).set("Origin", ORIGIN).send({ read: true })).status).toBe(200);
+    expect((await asAdmin("get", `/api/admin/push/${id}`)).body.recipients[0].openedAt).toEqual(expect.any(String));
+    expect(((await asAdmin("get", "/api/admin/push")).body.broadcasts as { id: string; delivery: Delivery }[]).find((b) => b.id === id)!.delivery.opened).toBe(1);
+
+    // Recipients can be searched by email or name, and an unknown push is a 404.
+    expect((await asAdmin("get", `/api/admin/push/${id}?q=${encodeURIComponent(older.email.toUpperCase())}`)).body).toMatchObject({ total: 1, recipients: [{ id: older.id }] });
+    expect((await asAdmin("get", `/api/admin/push/${id}?q=nobody-by-this-name`)).body).toMatchObject({ total: 0, recipients: [] });
+    expect((await asAdmin("get", `/api/admin/push/${randomUUID()}`)).status).toBe(404);
+    expect((await asAdmin("get", "/api/admin/push/not-an-id")).status).toBe(400);
   });
 
   it("lets the admin see analytics and find accounts", async () => {
