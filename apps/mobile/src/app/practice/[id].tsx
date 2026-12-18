@@ -18,6 +18,7 @@ import { api, type AttemptResponse, type PracticeItem, type PracticeMode, type R
 import { COURSE_ID, exerciseRef } from "@/lib/course";
 import { plainTex } from "@/lib/plain";
 import { useInvalidateLearner, usePracticeProblem, useSessionCompleted } from "@/lib/queries";
+import { requestRatingIfDue } from "@/lib/review-request";
 import { playSound, preloadSounds } from "@/lib/sound";
 import { alpha, radius, useTheme } from "@/lib/theme";
 import { toast } from "@/lib/toast";
@@ -101,6 +102,14 @@ export default function Practice() {
     },
     [invalidate],
   );
+
+  // A finished session's summary is the moment to ask for a rating: Apple's own prompt, once, a week in
+  // (lib/review-request). It waits for the summary to settle, and is dropped if the learner has moved on by then.
+  useEffect(() => {
+    if (!summary) return;
+    const timer = setTimeout(() => void requestRatingIfDue(summary.accuracy).catch(() => {}), 1500);
+    return () => clearTimeout(timer);
+  }, [summary]);
 
   // Start exactly once: a second start would abandon the first session server-side.
   const started = useRef(false);

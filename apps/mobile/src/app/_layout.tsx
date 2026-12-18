@@ -16,6 +16,7 @@ import { linkTarget, pendingLink } from "@/lib/links";
 import { isOnline, useConnection } from "@/lib/network";
 import { keys, switchUser, useApplyUser, useNotificationCounts, useSession, useSessionUnknown } from "@/lib/queries";
 import { pushData, registerPush, setBadge, watchPushToken } from "@/lib/push";
+import { withdrawRatingNotification } from "@/lib/review-request";
 import { loadSoundEffects } from "@/lib/sound";
 import { fonts, useTheme } from "@/lib/theme";
 import { toast } from "@/lib/toast";
@@ -154,6 +155,9 @@ function App() {
     });
     return () => setUnauthorizedHandler(null);
   }, [qc]);
+
+  // Build 50 lined up a notification asking for a rating; the app asks with Apple's prompt now (lib/review-request).
+  useEffect(() => void withdrawRatingNotification().catch(() => {}), []);
 
   // Push: register this device once signed in (without asking; the welcome step and Settings ask).
   useEffect(() => {

@@ -78,15 +78,23 @@ instances.
 Push Management, at `/admin/push` (under Administration in the avatar menu and
 the side menu, beside User Management;
 `apps/web/src/components/admin/admin-push-view.tsx`), is for anything written by
-hand: a new version, a service notice, a request for a rating. The admin writes
-a title and message, chooses where a tap leads and who gets it, sees how many
-learners and devices that is, and confirms. Two starting points fill the form
-in: **Ask for a rating** and **Update the app**.
+hand: a new version, a service notice. The admin writes a title and message,
+chooses where a tap leads and who gets it, sees how many learners and devices
+that is, and confirms. A starting point fills the form in: **Update the app**.
+There is none that asks for a rating, and a push shouldn't be used for one: App
+Review allows only Apple's own prompt for that (see "The iOS app's request for a
+rating" below).
 
 **Who gets it** (`Audience` in `apps/api/src/domain/broadcasts.ts`):
 
 - **Everyone** with push on, **a segment**, or **chosen learners** found by
   name, email or username.
+- A push can only go to a learner with a device registered for it: someone
+  who allowed notifications in the iOS app (asked at the end of its welcome
+  tour, or in Settings) or switched them on in a browser. So "everyone" is
+  fewer than every account. The page says how many that is out of all
+  learners, and a learner with no device gets nothing, not even the copy in
+  the notification centre.
 - A segment picks devices (all, the iOS app, or browsers) and, for the iOS app,
   the app's version (exactly, this or earlier, this or later, earlier than,
   later than), the iOS version the same way, and iPhone or iPad. It can also
@@ -128,14 +136,12 @@ opened mark goes when the learner's copy of the notification is cleared away
 
 **Where a tap leads.** A page of the site (`/learn`,
 `/courses/foundations/fractions`), which the iOS app maps to a screen, or an
-`https://` address elsewhere: the App Store listing, or the listing opened for
-writing a review (`…?action=write-review`). Browsers open an outside link in a
-new tab. The iOS app follows one from version 1.6.0 (`linkTarget` in
-`apps/mobile/src/lib/links.ts`); earlier versions only know site paths and open
-their home screen for anything else, so a push that leads to the App Store is
-best aimed at "app version 1.6.0 or later", which is what the rating starting
-point does. `IOS_APP.outsideLinksFrom` in `apps/web/src/lib/site.ts` holds that
-version for the admin page.
+`https://` address elsewhere, such as the App Store listing. Browsers open an
+outside link in a new tab. The iOS app follows one from version 1.6.0
+(`linkTarget` in `apps/mobile/src/lib/links.ts`); earlier versions only know
+site paths and open their home screen for anything else.
+`IOS_APP.outsideLinksFrom` in `apps/web/src/lib/site.ts` holds that version for
+the admin page, which says so beside an outside link.
 
 | Method & path | Does |
 | --- | --- |
@@ -146,23 +152,25 @@ version for the admin page.
 
 ## The iOS app's request for a rating
 
-A week after it's installed, the iOS app asks for a rating, once
-(`apps/mobile/src/lib/review-request.ts`). It's a notification the device sends
-itself, so the API has no part in it and it isn't in the notification centre. A
-tap opens the App Store on the sheet for writing a review, through the same
-code that opens a push.
+The iOS app asks for a rating once, with Apple's own prompt: the sheet of stars
+iOS shows inside the app (`apps/mobile/src/lib/review-request.ts`, through
+`expo-store-review`). App Review allows no other way of asking: guideline 5.6.1
+rules out prompts an app makes for itself, so there is no notification for it,
+no screen of our own and no push from the admin.
 
-- It's set up when the device registers for push, so only a signed-in learner
-  with notifications on gets it, and it's withdrawn if they turn push off or
-  sign out before it arrives.
-- Someone who has had the app for longer than a week already (it was installed
-  before this existed, or push was only just turned on) is asked a day later
-  instead, so it never arrives the moment the app is opened.
-- When it was set to arrive is kept in the keychain, which outlives the app
-  being deleted, so reinstalling doesn't bring the request back once it has
-  been shown.
+- It's asked for when a practice session's summary is showing, the session went
+  well (half or more right first try) and the app was installed a week or more
+  ago. A session that went badly, or a summary the learner has already left,
+  isn't the moment.
+- iOS decides whether the sheet appears: at most three times a year, never in a
+  TestFlight build, and not for someone who has turned in-app rating requests
+  off in Settings. The app isn't told which, so it counts the request as made.
+- That the request was made is kept in the keychain, which outlives the app
+  being deleted, so reinstalling doesn't bring it back.
 
-To ask again, or to ask a particular group, send it from Push Management.
+Build 50 of version 1.6.0, which only went to TestFlight, asked with a
+notification the device sent itself. The app withdraws one that is still
+waiting the next time it opens.
 
 ## How delivery works
 

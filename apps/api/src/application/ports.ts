@@ -522,6 +522,8 @@ export interface BroadcastRepositoryShape {
    * caller, since it's read from each device's user agent.
    */
   devices(filter: { userIds?: readonly string[] | undefined; practised?: Practised | undefined; remindersOn: boolean }): Db<AudienceDevice[]>;
+  /** How many learners have an account at all, with push on or not. */
+  learners(): Db<number>;
   /**
    * Stores a broadcast, the devices it's aimed at and a notification for each
    * learner, all or nothing. Returns false, storing nothing, when a broadcast

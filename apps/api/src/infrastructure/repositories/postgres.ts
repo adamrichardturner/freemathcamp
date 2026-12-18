@@ -791,6 +791,7 @@ export const BroadcastRepositoryLive = repo(BroadcastRepository, (run) => ({
       if (practised === "never") q = q.where(sql<boolean>`not exists (select 1 from item_results r where r.user_id = u.id)`);
       return q.execute();
     }),
+  learners: () => run((db) => db.selectFrom("users").select(sql<number>`count(*)::int`.as("n")).executeTakeFirstOrThrow()).pipe(Effect.map((r) => r.n)),
   create: (b) =>
     run((db) =>
       db.transaction().execute(async (trx) => {
