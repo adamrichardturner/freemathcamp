@@ -462,6 +462,90 @@ export interface AdminOverview {
   time: TimeSeries & { totals: TimeTotals & { learners: number; learners30: number; avgPerLearner30Minutes: number } };
 }
 
+/* ---- Admin: pushes sent by hand ---- */
+
+export type VersionOp = "eq" | "lt" | "lte" | "gt" | "gte";
+/** "1.5.2 or earlier" is `{ op: "lte", version: "1.5.2" }`. */
+export interface VersionRule {
+  op: VersionOp;
+  version: string;
+}
+/** When a learner last solved a problem; the "inactive" ones include learners who never have. */
+export type Practised = "active7" | "active30" | "inactive7" | "inactive30" | "never";
+
+/** Who a push goes to; mirrors Audience in the API's domain/broadcasts.ts. */
+export interface BroadcastAudience {
+  /** Only these learners; everyone when absent. */
+  userIds?: string[];
+  platform: "all" | ClientPlatform;
+  /** These three only apply to the iOS app. */
+  appVersion?: VersionRule;
+  osVersion?: VersionRule;
+  deviceKind?: "phone" | "tablet";
+  practised?: Practised;
+  /** Leaves out learners who switched reminders off. */
+  respectReminders: boolean;
+}
+
+/** Learners reached, and their devices by platform. */
+export interface BroadcastReach {
+  learners: number;
+  ios: number;
+  web: number;
+}
+
+export interface Broadcast {
+  id: string;
+  title: string;
+  body: string;
+  href: string | null;
+  /** Chosen learners are counted here; who they were is in the push's recipients. */
+  audience: Omit<BroadcastAudience, "userIds"> & { chosen: number | null };
+  /** Learners and devices it went to, counted when it was sent. */
+  learners: number;
+  devices: number;
+  sentBy: string | null;
+  sentAt: string;
+  /** Devices by what became of the push there, and the learners who have opened it. */
+  delivery: Record<BroadcastDeviceStatus, number> & { opened: number };
+}
+
+/**
+ * What became of a push on one device: still going out, handed to the push
+ * service, refused after several tries, the device had stopped being registered,
+ * or it wasn't tried (already read in the app, or the server can't push there).
+ */
+export type BroadcastDeviceStatus = "pending" | "sent" | "failed" | "gone" | "skipped";
+
+/** A learner a push went to, with each of their devices it was aimed at. */
+export interface BroadcastRecipient {
+  id: string;
+  name: string;
+  email: string;
+  openedAt: string | null;
+  /** `label` describes the device as it was when the push was sent: "iPhone 16 Pro · iOS 18.1 · app 1.5.1". */
+  devices: { platform: ClientPlatform; label: string; status: BroadcastDeviceStatus; at: string | null }[];
+}
+
+export interface BroadcastDetail {
+  broadcast: Broadcast;
+  recipients: BroadcastRecipient[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface BroadcastOverview {
+  /** Everyone with push on, whatever the audience. */
+  reach: BroadcastReach;
+  /** Whether the server is set up to push to each platform at all. */
+  channels: { web: boolean; ios: boolean };
+  /** Versions of the iOS app and of iOS in use, newest first. */
+  appVersions: { version: string; devices: number }[];
+  osVersions: { version: string; devices: number }[];
+  broadcasts: Broadcast[];
+}
+
 /** A browser, or the FreeMathCamp iOS app. */
 export type ClientPlatform = "web" | "ios";
 export type SignInMethod = "password" | "google" | "apple";

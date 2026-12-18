@@ -35,7 +35,25 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const { href = "/learn", id } = event.notification.data || {};
-  const url = new URL(href, self.location.origin);
+  let url = new URL(href, self.location.origin);
+  if (url.origin !== self.location.origin) {
+    // A link away from the site (the App Store listing, say) opens beside the app. The app
+    // isn't what opens, so it can't mark the notification read: that's done from here.
+    if (url.protocol === "https:") {
+      event.waitUntil(
+        Promise.all([
+          id
+            ? fetch(`/api/me/notifications/${id}`, { method: "PATCH", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ read: true }) })
+                .then(() => notifyClients({ type: "fmc:push", id }))
+                .catch(() => {})
+            : null,
+          self.clients.openWindow(url.href),
+        ]),
+      );
+      return;
+    }
+    url = new URL("/learn", self.location.origin);
+  }
   // Lets the app mark it read once it opens.
   if (id) url.searchParams.set("notification", id);
   event.waitUntil(

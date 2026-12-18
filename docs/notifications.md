@@ -73,6 +73,97 @@ Every one-off notification carries a dedupe key (unique per learner), so a
 milestone or a day's reminder is never stored twice, even with several API
 instances.
 
+## Pushes the admin sends
+
+Push Management, at `/admin/push` (under Administration in the avatar menu and
+the side menu, beside User Management;
+`apps/web/src/components/admin/admin-push-view.tsx`), is for anything written by
+hand: a new version, a service notice, a request for a rating. The admin writes
+a title and message, chooses where a tap leads and who gets it, sees how many
+learners and devices that is, and confirms. Two starting points fill the form
+in: **Ask for a rating** and **Update the app**.
+
+**Who gets it** (`Audience` in `apps/api/src/domain/broadcasts.ts`):
+
+- **Everyone** with push on, **a segment**, or **chosen learners** found by
+  name, email or username.
+- A segment picks devices (all, the iOS app, or browsers) and, for the iOS app,
+  the app's version (exactly, this or earlier, this or later, earlier than,
+  later than), the iOS version the same way, and iPhone or iPad. It can also
+  pick learners by when they last practised.
+- Learners who turned reminders off are left out unless the admin says
+  otherwise (for a service notice). Chosen learners always get it.
+
+The app's version, the iOS version and the kind of device are read from the
+user agent the iOS app sends when it registers for push, which it does on every
+launch, so they're as fresh as the last time the app was opened. A device whose
+version can't be read matches no version rule.
+
+**How it's sent.** A broadcast is stored in `push_broadcasts`, with every device
+it's aimed at in `push_broadcast_devices` (as the device described itself at
+that moment), and becomes one ordinary notification (kind `announcement`) per
+learner, linked by `notifications.broadcast_id`. So it goes out through the same
+push outbox as everything else, waits in the learner's notification centre, and
+is never emailed. The push worker sends it to the devices it was aimed at and
+no others, and records on each what became of it. Each send carries an id made
+up by the admin panel, so a request that's retried can't send the same push
+twice.
+
+**What was sent.** The page lists the last 50 pushes, each with its audience and
+how it went. Opening one shows the accounts it went to (searchable, a page at a
+time) and, for each, the devices it was aimed at with one of:
+
+| On a device | Means |
+| --- | --- |
+| Going out | Waiting its turn, or being tried again |
+| Pushed | Handed to Apple or the browser's push service |
+| Failed | The push service didn't take it, even after several tries, or another of the learner's devices got it first and this one needed another try |
+| No longer registered | The device signed out or turned push off before it went |
+| Not pushed | The learner had already read it in the app, or this server isn't set up to push to that kind of device |
+
+"Opened" is the learner reading it in the notification centre or tapping the
+push. These records stay for as long as the broadcast and the account do; the
+opened mark goes when the learner's copy of the notification is cleared away
+(see below).
+
+**Where a tap leads.** A page of the site (`/learn`,
+`/courses/foundations/fractions`), which the iOS app maps to a screen, or an
+`https://` address elsewhere: the App Store listing, or the listing opened for
+writing a review (`…?action=write-review`). Browsers open an outside link in a
+new tab. The iOS app follows one from version 1.6.0 (`linkTarget` in
+`apps/mobile/src/lib/links.ts`); earlier versions only know site paths and open
+their home screen for anything else, so a push that leads to the App Store is
+best aimed at "app version 1.6.0 or later", which is what the rating starting
+point does. `IOS_APP.outsideLinksFrom` in `apps/web/src/lib/site.ts` holds that
+version for the admin page.
+
+| Method & path | Does |
+| --- | --- |
+| `GET /api/admin/push` | Who has push on, the app and iOS versions in use, whether each channel is set up, and the last 50 broadcasts with how delivery went |
+| `POST /api/admin/push/audience` | `{ audience }` → `{ learners, ios, web }`: who it would reach now |
+| `POST /api/admin/push` | `{ id?, title, body, href?, audience }` → sends it |
+| `GET /api/admin/push/:id` | `?q&page&pageSize` → the broadcast and a page of the learners it went to, each with their devices and how the push fared on them |
+
+## The iOS app's request for a rating
+
+A week after it's installed, the iOS app asks for a rating, once
+(`apps/mobile/src/lib/review-request.ts`). It's a notification the device sends
+itself, so the API has no part in it and it isn't in the notification centre. A
+tap opens the App Store on the sheet for writing a review, through the same
+code that opens a push.
+
+- It's set up when the device registers for push, so only a signed-in learner
+  with notifications on gets it, and it's withdrawn if they turn push off or
+  sign out before it arrives.
+- Someone who has had the app for longer than a week already (it was installed
+  before this existed, or push was only just turned on) is asked a day later
+  instead, so it never arrives the moment the app is opened.
+- When it was set to arrive is kept in the keychain, which outlives the app
+  being deleted, so reinstalling doesn't bring the request back once it has
+  been shown.
+
+To ask again, or to ask a particular group, send it from Push Management.
+
 ## How delivery works
 
 ```

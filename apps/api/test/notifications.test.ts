@@ -1,8 +1,10 @@
 import { generateProblem, getExercise, type Answer } from "@fmc/curriculum";
 import { Effect } from "effect";
+import { randomBytes } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { handle } from "./helpers";
+import { broadcastDetail, sendBroadcast } from "../src/application/broadcasts";
 import { deliverPendingEmail, deliverPendingPush } from "../src/application/jobs";
 import type { PushMessage } from "../src/application/ports";
 import { createApp } from "../src/http/app";
@@ -132,6 +134,47 @@ describe.skipIf(!enabled)("notifications", () => {
     const mine = pushed.filter((p) => p.message.title === "Unlocked: Adding & Subtracting");
     expect(mine.map((p) => p.subscription.platform).sort()).toEqual(["ios", "web"]);
     expect(mine[0]!.message).toMatchObject({ href: "/courses/foundations/add-subtract", category: "progress" });
+  });
+
+  it("pushes what the admin sends only to the devices it was aimed at", async () => {
+    const appAgent = (version: string) => `FreeMathCamp/${version} iOS (iPhone 16 Pro; iOS 18.1; phone)`;
+    const tokens = { older: randomBytes(32).toString("hex"), newer: randomBytes(32).toString("hex") };
+    for (const [version, token] of [["1.5.1", tokens.older], ["1.6.0", tokens.newer]] as const)
+      expect((await agent.post("/api/me/push/subscriptions").set("Origin", ORIGIN).set("User-Agent", appAgent(version)).send({ platform: "ios", token })).status).toBe(201);
+    const userId = (await agent.get("/api/auth/me")).body.user.id as string;
+
+    // This learner now has a browser and three iOS registrations; only the app on 1.5.2 or earlier should hear about the update.
+    const title = `Update to 1.6 (${tokens.older.slice(0, 8)})`;
+    const audience = { userIds: [userId], platform: "ios" as const, appVersion: { op: "lte" as const, version: "1.5.2" }, respectReminders: false };
+    const sent = await runtime.runPromise(sendBroadcast(userId, { title, body: "The new version is ready.", href: "/learn", audience }));
+    expect(sent).toMatchObject({ learners: 1, devices: 1, duplicate: false });
+
+    await drain(deliverPendingPush as Effect.Effect<number, unknown, never>);
+    const mine = pushed.filter((p) => p.message.title === title);
+    expect(mine.map((p) => p.subscription.endpoint)).toEqual([tokens.older]);
+    expect(mine[0]!.message).toMatchObject({ kind: "announcement", category: "account", href: "/learn" });
+    // What became of it on that device is kept for the admin.
+    const devicesOf = async (id: string) => (await runtime.runPromise(broadcastDetail(id, { query: "", page: 1, pageSize: 25 }))).recipients.flatMap((r) => r.devices);
+    expect(await devicesOf(sent.id)).toEqual([{ platform: "ios", label: "iPhone 16 Pro · iOS 18.1 · app 1.5.1", status: "sent", at: expect.any(String) }]);
+
+    // A push for every device still reaches them all.
+    const everywhere = `Maintenance tonight (${tokens.older.slice(0, 8)})`;
+    const wide = await runtime.runPromise(sendBroadcast(userId, { title: everywhere, body: "Back in ten minutes.", href: null, audience: { userIds: [userId], platform: "all", respectReminders: false } }));
+    await drain(deliverPendingPush as Effect.Effect<number, unknown, never>);
+    expect(pushed.filter((p) => p.message.title === everywhere)).toHaveLength(4);
+    expect((await devicesOf(wide.id)).map((d) => d.status)).toEqual(["sent", "sent", "sent", "sent"]);
+
+    // A device that has signed out since the push was sent is recorded as gone; one the learner has already read it on isn't pushed at all.
+    const db = createKysely(process.env.DATABASE_URL!);
+    const late = await runtime.runPromise(sendBroadcast(userId, { title: `Late (${tokens.older.slice(0, 8)})`, body: "One device has left.", href: null, audience: { userIds: [userId], platform: "ios", respectReminders: false } }));
+    await db.deleteFrom("push_subscriptions").where("endpoint", "=", tokens.newer).execute();
+    const read = await runtime.runPromise(sendBroadcast(userId, { title: `Read (${tokens.older.slice(0, 8)})`, body: "Seen in the app first.", href: null, audience: { userIds: [userId], platform: "web", respectReminders: false } }));
+    await db.updateTable("notifications").set({ read_at: new Date() }).where("broadcast_id", "=", read.id).execute();
+    await db.destroy();
+    await drain(deliverPendingPush as Effect.Effect<number, unknown, never>);
+    expect((await devicesOf(late.id)).map((d) => d.status).sort()).toEqual(["gone", "sent", "sent"]);
+    expect((await devicesOf(read.id)).map((d) => d.status)).toEqual(["skipped"]);
+    expect(pushed.some((p) => p.message.title.startsWith("Read ("))).toBe(false);
   });
 
   it("respects notification preferences and one-click email unsubscribe", async () => {

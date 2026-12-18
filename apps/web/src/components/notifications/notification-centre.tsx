@@ -14,6 +14,7 @@ import {
   Loader2,
   LogOut,
   Medal,
+  Megaphone,
   MoreHorizontal,
   Mountain,
   Pin,
@@ -56,6 +57,7 @@ const ICONS: Record<string, LucideIcon> = {
   password_set: KeyRound,
   sessions_revoked: LogOut,
   progress_reset: RotateCcw,
+  announcement: Megaphone,
   lesson_completed: Unlock,
   lesson_mastered: GraduationCap,
   unit_mastered: Trophy,
@@ -261,10 +263,11 @@ function NotificationItem({ n, onNavigate }: { n: AppNotification; onNavigate?: 
 
   const open = () => {
     if (!n.read) setRead.mutate({ id: n.id, read: true });
-    if (n.href) {
-      onNavigate?.();
-      router.push(n.href);
-    }
+    if (!n.href) return;
+    // A link away from the site (the App Store listing, say) opens beside the app.
+    if (/^https:\/\//.test(n.href)) return void window.open(n.href, "_blank", "noopener,noreferrer");
+    onNavigate?.();
+    router.push(n.href);
   };
 
   return (

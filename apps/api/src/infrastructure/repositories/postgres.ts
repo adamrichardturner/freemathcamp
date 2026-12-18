@@ -1,9 +1,10 @@
 import { Effect, Layer } from "effect";
-import { sql, type SelectQueryBuilder } from "kysely";
+import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 import {
   AccountRepository,
   AdminRepository,
   AnalyticsRepository,
+  BroadcastRepository,
   CrashReportRepository,
   LeagueRepository,
   type LeagueMembership,
@@ -26,7 +27,7 @@ import { Conflict, DatabaseError } from "../../domain/errors";
 import { Database } from "../db/database";
 import type { DB, LeagueMembersTable } from "../db/schema";
 import { COHORT_SIZE } from "../../domain/leagues";
-import type { AdminUserRow } from "../../application/ports";
+import type { AdminUserRow, BroadcastDelivery, BroadcastRow } from "../../application/ports";
 
 const UNIQUE_VIOLATION = "23505";
 
@@ -744,6 +745,141 @@ export const PushSubscriptionRepositoryLive = repo(PushSubscriptionRepository, (
   deleteById: (id) => run((db) => db.deleteFrom("push_subscriptions").where("id", "=", id).execute()).pipe(Effect.asVoid),
 }));
 
+/** Rows are stored for a broadcast this many at a time, well inside Postgres's limit on parameters per statement. */
+const BROADCAST_CHUNK = 1000;
+const chunks = <T>(items: readonly T[]): T[][] => Array.from({ length: Math.ceil(items.length / BROADCAST_CHUNK) }, (_, i) => items.slice(i * BROADCAST_CHUNK, (i + 1) * BROADCAST_CHUNK));
+
+const NO_DELIVERY: BroadcastDelivery = { pending: 0, sent: 0, failed: 0, gone: 0, skipped: 0, opened: 0 };
+
+/** Broadcasts newest first, each with how its devices stand and how many learners opened it. */
+const broadcastRows = async (db: Kysely<DB>, pick: { id: string } | { limit: number }): Promise<BroadcastRow[]> => {
+  let q = db
+    .selectFrom("push_broadcasts as b")
+    .leftJoin("users as u", "u.id", "b.sent_by")
+    .select(["b.id", "b.title", "b.body", "b.href", "b.audience", "b.learners", "b.devices", "u.display_name as sentBy", "b.created_at as createdAt"])
+    .orderBy("b.created_at", "desc");
+  q = "id" in pick ? q.where("b.id", "=", pick.id) : q.limit(pick.limit);
+  const rows = await q.execute();
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const [devices, opened] = await Promise.all([
+    db.selectFrom("push_broadcast_devices").select(["broadcast_id as id", "status", sql<number>`count(*)::int`.as("n")]).where("broadcast_id", "in", ids).groupBy(["broadcast_id", "status"]).execute(),
+    db.selectFrom("notifications").select(["broadcast_id as id", sql<number>`count(*)::int`.as("n")]).where("broadcast_id", "in", ids).where("read_at", "is not", null).groupBy("broadcast_id").execute(),
+  ]);
+  const delivery = new Map(ids.map((id) => [id, { ...NO_DELIVERY }]));
+  for (const d of devices) delivery.get(d.id)![d.status] = d.n;
+  for (const o of opened) if (o.id) delivery.get(o.id)!.opened = o.n;
+  return rows.map((r) => ({ ...r, delivery: delivery.get(r.id)! }));
+};
+
+export const BroadcastRepositoryLive = repo(BroadcastRepository, (run) => ({
+  devices: ({ userIds, practised, remindersOn }) =>
+    run(async (db) => {
+      if (userIds && userIds.length === 0) return [];
+      const practisedSince = (days: number) =>
+        sql<boolean>`exists (select 1 from item_results r where r.user_id = u.id and r.resolved_at >= now() - make_interval(days => ${days}))`;
+      let q = db
+        .selectFrom("push_subscriptions as ps")
+        .innerJoin("users as u", "u.id", "ps.user_id")
+        .select(["ps.id", "ps.user_id as userId", "ps.platform", "ps.user_agent as userAgent"]);
+      if (userIds) q = q.where("ps.user_id", "in", [...userIds]);
+      if (remindersOn) q = q.where("u.notify_reminders", "=", true);
+      if (practised === "active7") q = q.where(practisedSince(7));
+      if (practised === "active30") q = q.where(practisedSince(30));
+      if (practised === "inactive7") q = q.where(sql<boolean>`not ${practisedSince(7)}`);
+      if (practised === "inactive30") q = q.where(sql<boolean>`not ${practisedSince(30)}`);
+      if (practised === "never") q = q.where(sql<boolean>`not exists (select 1 from item_results r where r.user_id = u.id)`);
+      return q.execute();
+    }),
+  create: (b) =>
+    run((db) =>
+      db.transaction().execute(async (trx) => {
+        const userIds = [...new Set(b.devices.map((d) => d.userId))];
+        const stored = await trx
+          .insertInto("push_broadcasts")
+          .values({ id: b.id, title: b.title, body: b.body, href: b.href, audience: JSON.stringify(b.audience), learners: userIds.length, devices: b.devices.length, sent_by: b.sentBy })
+          .onConflict((oc) => oc.column("id").doNothing())
+          .returning("id")
+          .executeTakeFirst();
+        if (!stored) return false;
+        for (const devices of chunks(b.devices))
+          await trx
+            .insertInto("push_broadcast_devices")
+            .values(devices.map((d) => ({ broadcast_id: b.id, user_id: d.userId, subscription_id: d.id, platform: d.platform, user_agent: d.userAgent })))
+            .execute();
+        for (const ids of chunks(userIds))
+          await trx
+            .insertInto("notifications")
+            .values(
+              ids.map((userId) => ({
+                user_id: userId,
+                kind: "announcement",
+                category: "account" as const,
+                title: b.title,
+                body: b.body,
+                href: b.href,
+                dedupe_key: null,
+                push_status: "pending" as const,
+                email_status: "skipped" as const,
+                broadcast_id: b.id,
+              })),
+            )
+            .execute();
+        return true;
+      }),
+    ),
+  find: (id) => run((db) => broadcastRows(db, { id })).pipe(Effect.map((rows) => rows[0])),
+  recent: (limit) => run((db) => broadcastRows(db, { limit })),
+  recipients: (id, { query, limit, offset }) =>
+    run(async (db) => {
+      const q = query.trim();
+      // Escape LIKE wildcards so a search for "_" or "%" is literal.
+      const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      let learners = db
+        .selectFrom("users as u")
+        .where((eb) => eb.exists(eb.selectFrom("push_broadcast_devices as d").select("d.id").whereRef("d.user_id", "=", "u.id").where("d.broadcast_id", "=", id)));
+      if (q) learners = learners.where((eb) => eb.or([eb("u.email", "ilike", pattern), eb("u.display_name", "ilike", pattern), eb("u.username", "ilike", pattern)]));
+      const [users, total] = await Promise.all([
+        learners.select(["u.id as userId", "u.display_name as name", "u.email"]).orderBy("u.display_name").orderBy("u.id").limit(limit).offset(offset).execute(),
+        learners.select(sql<number>`count(*)::int`.as("n")).executeTakeFirstOrThrow(),
+      ]);
+      if (users.length === 0) return { recipients: [], total: total.n };
+      const ids = users.map((u) => u.userId);
+      const [devices, opened] = await Promise.all([
+        db
+          .selectFrom("push_broadcast_devices")
+          .select(["user_id", "platform", "user_agent as userAgent", "status", "settled_at as settledAt"])
+          .where("broadcast_id", "=", id)
+          .where("user_id", "in", ids)
+          .orderBy("platform")
+          .orderBy("id")
+          .execute(),
+        db.selectFrom("notifications").select(["user_id", "read_at"]).where("broadcast_id", "=", id).where("user_id", "in", ids).where("read_at", "is not", null).execute(),
+      ]);
+      const openedAt = new Map(opened.map((o) => [o.user_id, o.read_at]));
+      return {
+        recipients: users.map((u) => ({
+          ...u,
+          openedAt: openedAt.get(u.userId) ?? null,
+          devices: devices.filter((d) => d.user_id === u.userId).map(({ user_id: _, ...d }) => d),
+        })),
+        total: total.n,
+      };
+    }),
+  awaiting: (id, userId) =>
+    run((db) => db.selectFrom("push_broadcast_devices").select("subscription_id").where("broadcast_id", "=", id).where("user_id", "=", userId).where("status", "=", "pending").execute()).pipe(
+      Effect.map((rows) => rows.map((r) => r.subscription_id)),
+    ),
+  settleDevice: (id, subscriptionId, status) =>
+    run((db) =>
+      db.updateTable("push_broadcast_devices").set({ status, settled_at: new Date() }).where("broadcast_id", "=", id).where("subscription_id", "=", subscriptionId).where("status", "=", "pending").execute(),
+    ).pipe(Effect.asVoid),
+  settleRest: (id, userId, status) =>
+    run((db) =>
+      db.updateTable("push_broadcast_devices").set({ status, settled_at: new Date() }).where("broadcast_id", "=", id).where("user_id", "=", userId).where("status", "=", "pending").execute(),
+    ).pipe(Effect.asVoid),
+}));
+
 export const JobLeaseRepositoryLive = repo(JobLeaseRepository, (run) => ({
   acquire: (name, holder, ttlMs) =>
     run((db) =>
@@ -1296,6 +1432,7 @@ export const RepositoriesLive = Layer.mergeAll(
   AnalyticsRepositoryLive,
   NotificationRepositoryLive,
   PushSubscriptionRepositoryLive,
+  BroadcastRepositoryLive,
   JobLeaseRepositoryLive,
   ReminderRepositoryLive,
 );

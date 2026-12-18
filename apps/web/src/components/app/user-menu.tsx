@@ -1,13 +1,14 @@
 "use client";
 
-import { BadgeCheck, Bell, ChartLine, Compass, Flame, GraduationCap, LayoutDashboard, Loader2, LogOut, Settings, ShieldCheck, Target } from "lucide-react";
+import { BadgeCheck, Bell, ChartLine, Compass, Flame, GraduationCap, LayoutDashboard, Loader2, LogOut, Settings, Target } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AllNotificationsLink, NotificationCentre } from "@/components/notifications/notification-centre";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ADMIN_PAGES } from "@/components/admin/admin-shared";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNotificationCounts } from "@/hooks/notifications";
@@ -104,12 +105,20 @@ export function UserMenu({ user }: { user: User }) {
             <DropdownMenuItem onClick={openOnboarding}>
               <Compass /> Take the tour
             </DropdownMenuItem>
-            {user.isAdmin && (
-              <DropdownMenuItem onClick={() => router.push("/admin")}>
-                <ShieldCheck /> Admin
-              </DropdownMenuItem>
-            )}
           </DropdownMenuGroup>
+          {user.isAdmin && (
+            <>
+              <DropdownMenuSeparator className="my-0" />
+              <DropdownMenuGroup className="p-1">
+                <DropdownMenuLabel>Administration</DropdownMenuLabel>
+                {ADMIN_PAGES.map((page) => (
+                  <DropdownMenuItem key={page.href} onClick={() => router.push(page.href)}>
+                    <page.icon /> {page.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
+            </>
+          )}
           <DropdownMenuSeparator className="my-0" />
           <DropdownMenuGroup className="p-1">
             {/* Stays open while signing out so the progress is visible until the page reloads. */}

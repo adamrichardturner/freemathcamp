@@ -1,11 +1,13 @@
 import type { LearningMode } from "@fmc/curriculum";
 import { Context, type Effect } from "effect";
+import type { Audience, Practised } from "../domain/broadcasts";
 import type { ClientPlatform, SignupMethod } from "../domain/devices";
 import type { Conflict, DatabaseError, EmailDeliveryError } from "../domain/errors";
 import type { NotificationDraft, StoredTopicPreferences } from "../domain/notifications";
 import type { ReminderWindow } from "../domain/reminders";
 import type {
   AccountEventKind,
+  BroadcastDeviceStatus,
   ExerciseProgress,
   ExerciseProgressUpdate,
   ItemResult,
@@ -461,6 +463,84 @@ export interface PushSubscriptionRepositoryShape {
   deleteById(id: string): Db<void>;
 }
 export class PushSubscriptionRepository extends Context.Tag("PushSubscriptionRepository")<PushSubscriptionRepository, PushSubscriptionRepositoryShape>() {}
+
+/* ---- Pushes the admin sends by hand ---- */
+
+/** One device registered for push, with the user agent it registered with. */
+export interface AudienceDevice {
+  /** The registration's id. */
+  id: string;
+  userId: string;
+  platform: PushPlatform;
+  userAgent: string | null;
+}
+
+export interface NewBroadcast {
+  id: string;
+  title: string;
+  body: string;
+  href: string | null;
+  audience: Audience;
+  /** The devices it's aimed at. One notification is stored for each learner among them. */
+  devices: readonly AudienceDevice[];
+  sentBy: string;
+}
+
+/** Devices by what became of the push there, and the learners who opened it. */
+export interface BroadcastDelivery extends Record<BroadcastDeviceStatus, number> {
+  opened: number;
+}
+
+export interface BroadcastRow {
+  id: string;
+  title: string;
+  body: string;
+  href: string | null;
+  audience: Audience;
+  learners: number;
+  devices: number;
+  /** The admin's name; null if that account has gone. */
+  sentBy: string | null;
+  createdAt: Date;
+  delivery: BroadcastDelivery;
+}
+
+/** A learner a broadcast went to, with each of their devices it was aimed at. */
+export interface BroadcastRecipient {
+  userId: string;
+  name: string;
+  email: string;
+  /** When they read it; null if they haven't, or once their copy of it has been cleared away. */
+  openedAt: Date | null;
+  devices: { platform: PushPlatform; userAgent: string | null; status: BroadcastDeviceStatus; settledAt: Date | null }[];
+}
+
+export interface BroadcastRepositoryShape {
+  /**
+   * Every device registered for push by the learners these rules allow. Which
+   * of those devices an audience picks (platform, versions) is decided by the
+   * caller, since it's read from each device's user agent.
+   */
+  devices(filter: { userIds?: readonly string[] | undefined; practised?: Practised | undefined; remindersOn: boolean }): Db<AudienceDevice[]>;
+  /**
+   * Stores a broadcast, the devices it's aimed at and a notification for each
+   * learner, all or nothing. Returns false, storing nothing, when a broadcast
+   * with this id exists, so a retried request can't send the same push twice.
+   */
+  create(broadcast: NewBroadcast): Db<boolean>;
+  find(id: string): Db<BroadcastRow | undefined>;
+  /** Newest first. */
+  recent(limit: number): Db<BroadcastRow[]>;
+  /** The learners a broadcast went to, by name, a page at a time. `query` matches a name, email or username. */
+  recipients(id: string, page: { query: string; limit: number; offset: number }): Db<{ recipients: BroadcastRecipient[]; total: number }>;
+  /** The registrations of a learner that a broadcast is still to be pushed to. */
+  awaiting(id: string, userId: string): Db<string[]>;
+  /** Records what became of a broadcast on one device. */
+  settleDevice(id: string, subscriptionId: string, status: BroadcastDeviceStatus): Db<void>;
+  /** Records the same outcome for every device of a learner that a broadcast is still to be pushed to. */
+  settleRest(id: string, userId: string, status: BroadcastDeviceStatus): Db<void>;
+}
+export class BroadcastRepository extends Context.Tag("BroadcastRepository")<BroadcastRepository, BroadcastRepositoryShape>() {}
 
 /** A lease so a background job runs on one API instance at a time. */
 export interface JobLeaseRepositoryShape {
