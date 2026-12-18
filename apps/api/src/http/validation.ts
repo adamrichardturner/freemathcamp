@@ -2,6 +2,8 @@ import { LEARNING_MODES } from "@fmc/curriculum";
 import { Effect, ParseResult, Schema } from "effect";
 import { ValidationError } from "../domain/errors";
 import { isPushLink, PRACTISED, VERSION_OPS } from "../domain/broadcasts";
+import { EMAIL_PLATFORMS, JOINED } from "../domain/email-broadcasts";
+import { EMAIL_ART } from "../infrastructure/email/templates";
 import { TOPIC_IDS, type NotificationTopic } from "../domain/notifications";
 
 /** Decodes untrusted input, failing with a readable ValidationError. */
@@ -203,4 +205,51 @@ export const BroadcastBody = Schema.Struct({
   body: trimmed(300).pipe(Schema.minLength(1, { message: () => "Write the message." })),
   href: Schema.optionalWith(Schema.NullOr(PushLink), { default: () => null }),
   audience: BroadcastAudience,
+});
+
+/* ---- Admin: emails sent by hand ---- */
+
+/** Who an email goes to; see EmailAudience in domain/email-broadcasts.ts. */
+export const EmailAudience = Schema.Struct({
+  userIds: Schema.optional(Schema.Array(Schema.UUID).pipe(Schema.maxItems(500, { message: () => "Choose at most 500 learners, or use a segment." }))),
+  platform: Schema.optionalWith(Schema.Literal(...EMAIL_PLATFORMS), { default: () => "all" as const }),
+  appVersion: Schema.optional(VersionRule),
+  practised: Schema.optional(Schema.Literal(...PRACTISED)),
+  joined: Schema.optional(Schema.Literal(...JOINED)),
+  respectOptOut: Schema.optionalWith(Schema.Boolean, { default: () => true }),
+});
+export const EmailAudienceBody = Schema.Struct({ audience: EmailAudience });
+/** One line of text: a subject or heading can't carry a line break into a header or the layout. */
+const line = (max: number, empty: string) =>
+  trimmed(max).pipe(
+    Schema.minLength(1, { message: () => empty }),
+    Schema.filter((s) => !/[\r\n]/.test(s), { message: () => "Keep this to one line." }),
+  );
+/** What an email says; see EmailMessage in domain/email-broadcasts.ts. */
+export const EmailMessage = Schema.Struct({
+  subject: line(120, "Give the email a subject."),
+  preheader: Schema.optionalWith(Schema.NullOr(trimmed(150)), { default: () => null }),
+  eyebrow: line(40, "Give the email a label, such as What's new."),
+  heading: line(90, "Give the email a heading."),
+  body: trimmed(5000).pipe(Schema.minLength(1, { message: () => "Write the message." })),
+  art: Schema.Literal(...EMAIL_ART),
+  button: Schema.Struct({ label: line(40, "Give the button a label."), href: PushLink }),
+  greeting: Schema.optionalWith(Schema.Boolean, { default: () => true }),
+  progress: Schema.optionalWith(Schema.Boolean, { default: () => false }),
+});
+/** A preview or a test: the message, and whether it's written as an optional email (with an unsubscribe link) or a notice. */
+export const EmailDraftBody = Schema.Struct({ message: EmailMessage, optional: Schema.optionalWith(Schema.Boolean, { default: () => true }) });
+export const EmailBroadcastBody = Schema.Struct({
+  /** Made up by the sender, so a request that's retried can't send the email twice. */
+  id: Schema.optional(Schema.UUID),
+  message: EmailMessage,
+  audience: EmailAudience,
+});
+export const EmailBroadcastParams = Schema.Struct({ id: Schema.UUID });
+/** Paging and search through the learners an email went to, optionally only those it fared one way for. */
+export const EmailRecipientsQuery = Schema.Struct({
+  q: Schema.optionalWith(Schema.String.pipe(Schema.maxLength(100)), { default: () => "" }),
+  status: Schema.optional(Schema.Literal("pending", "sent", "failed", "skipped")),
+  page: Schema.optionalWith(Schema.NumberFromString.pipe(Schema.int(), Schema.between(1, 10_000)), { default: () => 1 }),
+  pageSize: Schema.optionalWith(Schema.NumberFromString.pipe(Schema.int(), Schema.between(1, 100)), { default: () => 25 }),
 });

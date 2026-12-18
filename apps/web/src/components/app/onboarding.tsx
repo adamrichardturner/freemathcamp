@@ -1,17 +1,19 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Loader2, Lock, Trophy, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BellRing, Loader2, Lock, Mail, Trophy, Volume2, VolumeX, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useTheme } from "next-themes";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { LearningModeSwitch } from "@/components/course/learning-mode";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { keys, useLeagueOptIn, useSession } from "@/hooks/queries";
-import { api, type User } from "@/lib/api";
+import { usePush, type PushState } from "@/hooks/notifications";
+import { keys, useApplyUser, useLeagueOptIn, useSession } from "@/hooks/queries";
+import { api, ApiError, type User } from "@/lib/api";
 import { playSound, setSoundEffectsEnabled, useSoundEffects } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +52,13 @@ const STEPS = [
     title: "Friendly weekly leagues",
     text: "Every problem you solve earns XP. Each week the top of your league moves up, from Bronze towards Obsidian. Others only ever see your username.",
     control: "league",
+  },
+  {
+    name: "updates",
+    address: "settings",
+    title: "Hear from us your way",
+    text: "Reminders when reviews are due, a note at each milestone and, now and then, news about the course. Choose how they reach you: email, push, both or neither.",
+    control: "updates",
   },
 ] as const;
 
@@ -202,6 +211,8 @@ export function Onboarding() {
                         <LearningModeSwitch mode={user.learningMode} variant="cards" confirm={false} onPendingChange={setSavingMode} className="gap-2.5 lg:grid-cols-1 [&>button]:p-3 sm:[&>button]:p-3.5" />
                       ) : current.control === "league" ? (
                         <LeagueJoin user={user} />
+                      ) : current.control === "updates" ? (
+                        <Updates user={user} />
                       ) : (
                         <LessonSounds />
                       )}
@@ -340,5 +351,75 @@ function LeagueJoin({ user }: { user: User }) {
       {optIn.isPending && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
       <Switch id="tour-league" aria-label="Compete in the weekly leagues" checked={optIn.isPending ? optIn.variables : user.leagueOptIn} disabled={optIn.isPending} aria-busy={optIn.isPending} onCheckedChange={(on) => optIn.mutate(on)} />
     </label>
+  );
+}
+
+/** Why push can't be switched on here, where it can't. */
+const PUSH_BLOCKED: Record<Exclude<PushState, "on" | "off">, string> = {
+  denied: "Blocked in this browser's site settings.",
+  unsupported: "Not supported by this browser.",
+  "needs-install": "Add FreeMathCamp to your Home Screen first.",
+};
+
+/**
+ * The two ways FreeMathCamp can reach a learner outside the site, each on or
+ * off: optional emails for the account, and push for this browser alone (it's
+ * the browser that asks for permission). What's sent on each is tuned in Settings.
+ */
+function Updates({ user }: { user: User }) {
+  const applyUser = useApplyUser();
+  const email = useMutation({
+    mutationFn: (on: boolean) => api.patch<{ user: User }>("/me/preferences", { notifyEmailReminders: on }),
+    onSuccess: ({ user: u }) => applyUser(u),
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Couldn't save your email setting."),
+  });
+  const push = usePush();
+  const state = push.state;
+  const switching = push.enable.isPending || push.disable.isPending;
+  const canPush = state === "on" || (state === "off" && push.available);
+  const failed = (e: unknown) => toast.error(e instanceof ApiError || e instanceof Error ? e.message : "Couldn't change push on this device.");
+  const emailOn = email.isPending ? email.variables : user.notifications.emailReminders;
+
+  return (
+    <div className="space-y-2.5">
+      <label htmlFor="tour-email" className="flex items-center gap-3 rounded-xl border-2 p-3 transition-colors has-data-checked:border-primary has-data-checked:bg-primary/[0.06]">
+        <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg transition-colors", emailOn ? "bg-info/15 text-info" : "bg-muted text-muted-foreground")}>
+          <Mail className="size-4.5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Email</span>
+          <span className="block text-sm text-muted-foreground">Reminders, summaries and news.</span>
+        </span>
+        {email.isPending && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+        <Switch id="tour-email" aria-label="Get optional emails" checked={emailOn} disabled={email.isPending} aria-busy={email.isPending} onCheckedChange={(on) => email.mutate(on)} />
+      </label>
+      <label htmlFor="tour-push" className={cn("flex items-center gap-3 rounded-xl border-2 p-3 transition-colors has-data-checked:border-primary has-data-checked:bg-primary/[0.06]", !canPush && state && "border-dashed")}>
+        <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg transition-colors", state === "on" ? "bg-chart-2/15 text-chart-2" : "bg-muted text-muted-foreground")}>
+          <BellRing className="size-4.5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Push</span>
+          <span className="block text-sm text-muted-foreground">
+            {!state
+              ? "Checking this device…"
+              : state === "on" || state === "off"
+                ? push.available || state === "on"
+                  ? "On this device, even when the site is closed."
+                  : "Not available yet."
+                : PUSH_BLOCKED[state]}
+          </span>
+        </span>
+        {switching && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+        <Switch
+          id="tour-push"
+          aria-label="Get push notifications on this device"
+          checked={push.enable.isPending || (state === "on" && !push.disable.isPending)}
+          disabled={!canPush || switching}
+          aria-busy={switching}
+          onCheckedChange={(on) => (on ? push.enable : push.disable).mutate(undefined, { onError: failed })}
+        />
+      </label>
+      <p className="text-xs text-muted-foreground">Security emails always arrive. Change any of this, topic by topic, in Settings.</p>
+    </div>
   );
 }

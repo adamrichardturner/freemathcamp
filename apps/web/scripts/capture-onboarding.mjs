@@ -37,6 +37,7 @@ const STEPS = [
   { name: "plan", path: "/learn" },
   { name: "path", path: "/courses/foundations", anchor: { desktop: "How do you want to take this course?", mobile: "How do you want to take this course?" } },
   { name: "leagues", path: "/leagues" },
+  { name: "updates", path: "/settings", anchor: { desktop: "Notifications", mobile: "Notifications" } },
 ];
 
 /**

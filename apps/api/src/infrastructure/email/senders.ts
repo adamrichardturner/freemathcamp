@@ -7,6 +7,7 @@ import { AppConfig } from "../../config/config";
 export const outbox: OutgoingEmail[] = [];
 
 const consoleSender = {
+  live: false,
   send: (email: OutgoingEmail) =>
     Effect.sync(() => {
       outbox.push(email);
@@ -16,6 +17,7 @@ const consoleSender = {
 
 /** Sends through Resend's HTTP API (free tier: 3,000 emails/month). */
 const resendSender = (apiKey: Redacted.Redacted<string>, from: string, replyTo: string) => ({
+  live: true,
   send: (email: OutgoingEmail) =>
     Effect.tryPromise({
       try: async () => {

@@ -249,7 +249,7 @@ function EmailCard({ user }: { user: User }) {
     onError: (e) => toast.error(errorMessage(e, "Couldn't send the email.")),
   });
   return (
-    <SettingsCard title="Email address" description="Used to sign in and for important account messages. We never send marketing.">
+    <SettingsCard title="Email address" description="Used to sign in and for important account messages. Which other emails you get is up to you, under Notifications.">
       <SettingRow
         title={
           <span className="flex items-center gap-2">

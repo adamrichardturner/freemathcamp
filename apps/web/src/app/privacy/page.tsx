@@ -35,7 +35,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="12 December 2026"
+      updated="18 December 2026"
       sections={SECTIONS}
       lede={
         <>
@@ -63,9 +63,9 @@ export default function PrivacyPage() {
 
       <LegalSection id="free" title="Free, and what that means for your data">
         <p>The lessons, the practice, and saved progress are free. Creating an account does not start a trial or a subscription, and we do not ask for a card.</p>
-        <p>We do not sell personal data, rent a marketing list, or show ads. There is no paid tier holding a lesson back. We do not send a newsletter, and we do not email you about anyone else’s products.</p>
+        <p>We do not sell personal data, rent a marketing list, or show ads. There is no paid tier holding a lesson back. We do not email you about anyone else’s products.</p>
         <p>
-          Messages we do send are about this course: confirming your email, security notices about the account, and, unless you turn them off, a small number of practice reminders. The <LegalLink href="#notices">messages section</LegalLink> says which is which.
+          Messages we do send are about this course: confirming your email, security notices about the account, and, unless you turn them off, a small number of practice reminders and occasional news about the course. The <LegalLink href="#notices">messages section</LegalLink> says which is which.
         </p>
       </LegalSection>
 
@@ -160,10 +160,17 @@ export default function PrivacyPage() {
         <p>
           Progress milestones, such as finishing a lesson, stay in the course and, if you have allowed it, on a push notification. They are not emailed. A few re-engagement reminders can be emailed when reminder emails are on: a note if you have not started, a note if you have been away, and a weekly summary. Reminder emails are on until you turn them off. Each one includes an unsubscribe link, and mail apps can unsubscribe in one click. Turning them off does not close the account and does not stop security email.
         </p>
+        <LegalSubhead>News from FreeMathCamp</LegalSubhead>
+        <p>
+          Now and then we write to learners ourselves: what is new in the course or the app, an invitation to try the iPhone and iPad app, or a request for a rating. These are only about FreeMathCamp. They follow the same switch as reminder emails, so turning optional emails off in Settings, or using the unsubscribe link in any of them, stops them too, and the introduction on the website offers that choice when you first sign in. We may choose who gets one by how the account uses the course: the website or the app, the version of the app, when the account was created, and when it last practised. We keep a record of which of these emails went to which account and whether it was sent, until the account is deleted.
+        </p>
+        <p>
+          Rarely, a notice about the service itself, such as planned downtime or a change to the terms or this policy, goes to every confirmed address whatever that switch says. It says so in the message, and we do not use it for news.
+        </p>
         <p>
           In the course itself, account notices are shown regardless. Progress notices and practice reminders follow the switches on the account. Push is sent only after you allow notifications on that device. We do not buy an advertising identifier, and we do not use push for ads.
         </p>
-        <p>Under the UK Privacy and Electronic Communications Regulations, and the equivalent rules in the EEA, electronic mail that promotes a service needs consent or a narrow existing-customer exception, plus an unsubscribe in every message. Reminder emails are only about this course, they carry an unsubscribe, and you can refuse them without losing the lessons. We do not send third-party marketing.</p>
+        <p>Under the UK Privacy and Electronic Communications Regulations, and the equivalent rules in the EEA, electronic mail that promotes a service needs consent or a narrow existing-customer exception, plus an unsubscribe in every message. Reminder emails and news are only about this course, they carry an unsubscribe, and you can refuse them without losing the lessons. We do not send third-party marketing.</p>
       </LegalSection>
 
       <LegalSection id="storage" title="Storage on your device">
@@ -204,7 +211,7 @@ export default function PrivacyPage() {
             <span className="text-foreground">The server we operate</span> runs the API and the Postgres database. It stores the account and the learning record.
           </li>
           <li>
-            <span className="text-foreground">Resend</span> sends the email described above. It receives the address, the message, and the headers needed to deliver it, including an unsubscribe header on reminder emails. Its notice is <LegalLink href="https://resend.com/legal/privacy-policy">Resend’s privacy policy</LegalLink>.
+            <span className="text-foreground">Resend</span> sends the email described above. It receives the address, the message, and the headers needed to deliver it, including an unsubscribe header on reminder emails and news. Its notice is <LegalLink href="https://resend.com/legal/privacy-policy">Resend’s privacy policy</LegalLink>.
           </li>
           <li>
             <span className="text-foreground">Google</span>, if you choose Google sign-in. A picture link is loaded by your browser from the site that hosts the picture, and that site sees the request.
@@ -315,7 +322,7 @@ export default function PrivacyPage() {
         </p>
         <LegalSubhead>Email</LegalSubhead>
         <p>
-          The CAN-SPAM Act treats promotional email differently from transactional email. Security and confirmation messages are about the account you opened. Reminder emails are about this course, they identify FreeMathCamp, and they include a working unsubscribe. We honour an unsubscribe promptly. A postal address for a formal notice is available if you email us.
+          The CAN-SPAM Act treats promotional email differently from transactional email. Security and confirmation messages are about the account you opened. Reminder emails and news are about this course, they identify FreeMathCamp, and they include a working unsubscribe. We honour an unsubscribe promptly. A postal address for a formal notice is available if you email us.
         </p>
       </LegalSection>
 

@@ -6,6 +6,7 @@ import {
   AnalyticsRepository,
   BroadcastRepository,
   CrashReportRepository,
+  EmailBroadcastRepository,
   LeagueRepository,
   type LeagueMembership,
   EmailTokenRepository,
@@ -27,7 +28,8 @@ import { Conflict, DatabaseError } from "../../domain/errors";
 import { Database } from "../db/database";
 import type { DB, LeagueMembersTable } from "../db/schema";
 import { COHORT_SIZE } from "../../domain/leagues";
-import type { AdminUserRow, BroadcastDelivery, BroadcastRow } from "../../application/ports";
+import type { AdminUserRow, BroadcastDelivery, BroadcastRow, EmailBroadcastRow, EmailDelivery } from "../../application/ports";
+import type { Practised } from "../../domain/broadcasts";
 
 const UNIQUE_VIOLATION = "23505";
 
@@ -288,7 +290,7 @@ export const AccountRepositoryLive = repo(AccountRepository, (run) => ({
     ),
   exportData: (userId) =>
     run(async (db) => {
-      const [account, linkedAccounts, progress, sessions, results, attempts, events, notifications, pushDevices, visits] = await Promise.all([
+      const [account, linkedAccounts, progress, sessions, results, attempts, events, notifications, pushDevices, visits, emails] = await Promise.all([
         db.selectFrom("users").select(["id", "email", "display_name", "avatar_url", "email_verified_at", "daily_goal", "learning_mode", "onboarded_at", "timezone", "notify_reminders", "notify_progress", "notify_email_reminders", "notification_topics", "reminder_hour_from", "reminder_hour_to", "created_at", "last_active_at", "signup_platform", "signup_method", "signup_user_agent"]).where("id", "=", userId).executeTakeFirst(),
         db.selectFrom("oauth_accounts").select(["provider", "email", "created_at"]).where("user_id", "=", userId).execute(),
         db.selectFrom("exercise_progress").selectAll().where("user_id", "=", userId).execute(),
@@ -304,6 +306,14 @@ export const AccountRepositoryLive = repo(AccountRepository, (run) => ({
           .execute(),
         db.selectFrom("push_subscriptions").select(["platform", "user_agent", "created_at", "last_success_at"]).where("user_id", "=", userId).execute(),
         db.selectFrom("site_visits").select(["started_at", "last_seen_at", "active_ms"]).where("user_id", "=", userId).orderBy("started_at").execute(),
+        // Emails the FreeMathCamp team wrote and sent to this learner.
+        db
+          .selectFrom("email_broadcast_recipients as r")
+          .innerJoin("email_broadcasts as b", "b.id", "r.broadcast_id")
+          .select(["b.subject", "b.created_at", "r.status", "r.settled_at"])
+          .where("r.user_id", "=", userId)
+          .orderBy("b.created_at")
+          .execute(),
       ]);
       return {
         exportedAt: new Date().toISOString(),
@@ -317,6 +327,7 @@ export const AccountRepositoryLive = repo(AccountRepository, (run) => ({
         notifications,
         pushDevices,
         siteVisits: visits,
+        emailsFromFreeMathCamp: emails,
       };
     }),
 }));
@@ -745,6 +756,23 @@ export const PushSubscriptionRepositoryLive = repo(PushSubscriptionRepository, (
   deleteById: (id) => run((db) => db.deleteFrom("push_subscriptions").where("id", "=", id).execute()).pipe(Effect.asVoid),
 }));
 
+/** Whether a learner has solved a problem lately (or ever), as a condition on a query that calls the users table `u`. */
+const practisedCondition = (practised: Practised) => {
+  const since = (days: number) => sql<boolean>`exists (select 1 from item_results r where r.user_id = u.id and r.resolved_at >= now() - make_interval(days => ${days}))`;
+  switch (practised) {
+    case "active7":
+      return since(7);
+    case "active30":
+      return since(30);
+    case "inactive7":
+      return sql<boolean>`not ${since(7)}`;
+    case "inactive30":
+      return sql<boolean>`not ${since(30)}`;
+    case "never":
+      return sql<boolean>`not exists (select 1 from item_results r where r.user_id = u.id)`;
+  }
+};
+
 /** Rows are stored for a broadcast this many at a time, well inside Postgres's limit on parameters per statement. */
 const BROADCAST_CHUNK = 1000;
 const chunks = <T>(items: readonly T[]): T[][] => Array.from({ length: Math.ceil(items.length / BROADCAST_CHUNK) }, (_, i) => items.slice(i * BROADCAST_CHUNK, (i + 1) * BROADCAST_CHUNK));
@@ -776,19 +804,13 @@ export const BroadcastRepositoryLive = repo(BroadcastRepository, (run) => ({
   devices: ({ userIds, practised, remindersOn }) =>
     run(async (db) => {
       if (userIds && userIds.length === 0) return [];
-      const practisedSince = (days: number) =>
-        sql<boolean>`exists (select 1 from item_results r where r.user_id = u.id and r.resolved_at >= now() - make_interval(days => ${days}))`;
       let q = db
         .selectFrom("push_subscriptions as ps")
         .innerJoin("users as u", "u.id", "ps.user_id")
         .select(["ps.id", "ps.user_id as userId", "ps.platform", "ps.user_agent as userAgent"]);
       if (userIds) q = q.where("ps.user_id", "in", [...userIds]);
       if (remindersOn) q = q.where("u.notify_reminders", "=", true);
-      if (practised === "active7") q = q.where(practisedSince(7));
-      if (practised === "active30") q = q.where(practisedSince(30));
-      if (practised === "inactive7") q = q.where(sql<boolean>`not ${practisedSince(7)}`);
-      if (practised === "inactive30") q = q.where(sql<boolean>`not ${practisedSince(30)}`);
-      if (practised === "never") q = q.where(sql<boolean>`not exists (select 1 from item_results r where r.user_id = u.id)`);
+      if (practised) q = q.where(practisedCondition(practised));
       return q.execute();
     }),
   learners: () => run((db) => db.selectFrom("users").select(sql<number>`count(*)::int`.as("n")).executeTakeFirstOrThrow()).pipe(Effect.map((r) => r.n)),
@@ -879,6 +901,133 @@ export const BroadcastRepositoryLive = repo(BroadcastRepository, (run) => ({
     run((db) =>
       db.updateTable("push_broadcast_devices").set({ status, settled_at: new Date() }).where("broadcast_id", "=", id).where("user_id", "=", userId).where("status", "=", "pending").execute(),
     ).pipe(Effect.asVoid),
+}));
+
+const NO_EMAIL_DELIVERY: EmailDelivery = { pending: 0, sent: 0, failed: 0, skipped: 0 };
+
+/** Emails the admin sent, newest first, each with how many learners it has reached, missed and is still going out to. */
+const emailBroadcastRows = async (db: Kysely<DB>, pick: { id: string } | { limit: number }): Promise<EmailBroadcastRow[]> => {
+  let q = db
+    .selectFrom("email_broadcasts as b")
+    .leftJoin("users as u", "u.id", "b.sent_by")
+    .select(["b.id", "b.message", "b.audience", "b.learners", "u.display_name as sentBy", "b.created_at as createdAt"])
+    .orderBy("b.created_at", "desc");
+  q = "id" in pick ? q.where("b.id", "=", pick.id) : q.limit(pick.limit);
+  const rows = await q.execute();
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const counts = await db
+    .selectFrom("email_broadcast_recipients")
+    .select(["broadcast_id as id", "status", sql<number>`count(*)::int`.as("n")])
+    .where("broadcast_id", "in", ids)
+    .groupBy(["broadcast_id", "status"])
+    .execute();
+  const delivery = new Map(ids.map((id) => [id, { ...NO_EMAIL_DELIVERY }]));
+  for (const c of counts) delivery.get(c.id)![c.status] = c.n;
+  return rows.map((r) => ({ ...r, delivery: delivery.get(r.id)! }));
+};
+
+export const EmailBroadcastRepositoryLive = repo(EmailBroadcastRepository, (run) => ({
+  learners: ({ userIds, practised, joined }) =>
+    run(async (db) => {
+      if (userIds && userIds.length === 0) return [];
+      let q = db
+        .selectFrom("users as u")
+        .select([
+          "u.id as userId",
+          "u.email",
+          "u.display_name as name",
+          "u.notify_email_reminders as emailsOn",
+          "u.signup_platform as signupPlatform",
+          // Where they're signed in now, and the devices they registered for push.
+          sql<string[]>`array(
+            select s.user_agent::text from sessions s where s.user_id = u.id and s.expires_at > now() and s.user_agent is not null
+            union all
+            select ps.user_agent::text from push_subscriptions ps where ps.user_id = u.id and ps.user_agent is not null
+          )`.as("agents"),
+        ])
+        // An address nobody has confirmed may not be the learner's own.
+        .where("u.email_verified_at", "is not", null);
+      if (userIds) q = q.where("u.id", "in", [...userIds]);
+      if (practised) q = q.where(practisedCondition(practised));
+      if (joined === "last7") q = q.where("u.created_at", ">=", sql<Date>`now() - interval '7 days'`);
+      if (joined === "last30") q = q.where("u.created_at", ">=", sql<Date>`now() - interval '30 days'`);
+      if (joined === "before30") q = q.where("u.created_at", "<", sql<Date>`now() - interval '30 days'`);
+      return q.execute();
+    }),
+  create: (b) =>
+    run((db) =>
+      db.transaction().execute(async (trx) => {
+        const stored = await trx
+          .insertInto("email_broadcasts")
+          .values({ id: b.id, subject: b.message.subject, message: JSON.stringify(b.message), audience: JSON.stringify(b.audience), learners: b.userIds.length, sent_by: b.sentBy })
+          .onConflict((oc) => oc.column("id").doNothing())
+          .returning("id")
+          .executeTakeFirst();
+        if (!stored) return false;
+        for (const ids of chunks(b.userIds))
+          await trx
+            .insertInto("email_broadcast_recipients")
+            .values(ids.map((userId) => ({ broadcast_id: b.id, user_id: userId })))
+            .execute();
+        return true;
+      }),
+    ),
+  find: (id) => run((db) => emailBroadcastRows(db, { id })).pipe(Effect.map((rows) => rows[0])),
+  recent: (limit) => run((db) => emailBroadcastRows(db, { limit })),
+  content: (id) => run((db) => db.selectFrom("email_broadcasts").select(["message", "audience"]).where("id", "=", id).executeTakeFirst()),
+  recipients: (id, { query, status, limit, offset }) =>
+    run(async (db) => {
+      const q = query.trim();
+      // Escape LIKE wildcards so a search for "_" or "%" is literal.
+      const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      let rows = db.selectFrom("email_broadcast_recipients as r").innerJoin("users as u", "u.id", "r.user_id").where("r.broadcast_id", "=", id);
+      if (status) rows = rows.where("r.status", "=", status);
+      if (q) rows = rows.where((eb) => eb.or([eb("u.email", "ilike", pattern), eb("u.display_name", "ilike", pattern), eb("u.username", "ilike", pattern)]));
+      const [recipients, total] = await Promise.all([
+        rows.select(["u.id as userId", "u.display_name as name", "u.email", "r.status", "r.settled_at as settledAt"]).orderBy("u.display_name").orderBy("u.id").limit(limit).offset(offset).execute(),
+        rows.select(sql<number>`count(*)::int`.as("n")).executeTakeFirstOrThrow(),
+      ]);
+      return { recipients, total: total.n };
+    }),
+  claim: (limit, leaseMs) =>
+    run((db) =>
+      db
+        .updateTable("email_broadcast_recipients")
+        .set({ next_at: new Date(Date.now() + leaseMs), attempts: sql`attempts + 1` })
+        .where(
+          "id",
+          "in",
+          db
+            .selectFrom("email_broadcast_recipients")
+            .select("id")
+            .where("status", "=", "pending")
+            .where("next_at", "<=", new Date())
+            .orderBy("next_at")
+            .limit(limit)
+            .forUpdate()
+            .skipLocked(),
+        )
+        .returning(["id", "broadcast_id as broadcastId", "user_id as userId", "attempts"])
+        .execute(),
+    ),
+  finish: (id, status, retryAt) =>
+    run((db) =>
+      db
+        .updateTable("email_broadcast_recipients")
+        .set({ status, settled_at: status === "pending" ? null : new Date(), ...(retryAt && { next_at: retryAt }) })
+        .where("id", "=", id)
+        .execute(),
+    ).pipe(Effect.asVoid),
+  retryFailed: (id) =>
+    run((db) =>
+      db
+        .updateTable("email_broadcast_recipients")
+        .set({ status: "pending", attempts: 0, next_at: new Date(), settled_at: null })
+        .where("broadcast_id", "=", id)
+        .where("status", "=", "failed")
+        .executeTakeFirst(),
+    ).pipe(Effect.map((r) => Number(r.numUpdatedRows))),
 }));
 
 export const JobLeaseRepositoryLive = repo(JobLeaseRepository, (run) => ({
@@ -1080,6 +1229,7 @@ const adminUserSelect = (db: import("kysely").Kysely<DB>, masteredAt: number) =>
       "u.signup_platform as signupPlatform",
       "u.signup_method as signupMethod",
       "u.signup_user_agent as signupUserAgent",
+      "u.notify_email_reminders as optionalEmails",
       sql<boolean>`exists (select 1 from sessions s where s.user_id = u.id and s.expires_at > now() and ${IOS_AGENT})`.as("usesIos"),
       sql<boolean>`exists (select 1 from sessions s where s.user_id = u.id and s.expires_at > now() and not coalesce(${IOS_AGENT}, false))`.as("usesWeb"),
       eb.selectFrom("push_subscriptions as ps").select(sql<number>`count(*)::int`.as("n")).whereRef("ps.user_id", "=", "u.id").as("pushDevices"),
@@ -1434,6 +1584,7 @@ export const RepositoriesLive = Layer.mergeAll(
   NotificationRepositoryLive,
   PushSubscriptionRepositoryLive,
   BroadcastRepositoryLive,
+  EmailBroadcastRepositoryLive,
   JobLeaseRepositoryLive,
   ReminderRepositoryLive,
 );

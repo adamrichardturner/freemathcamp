@@ -51,6 +51,12 @@ shared from `apps/web/src/lib/notification-prefs.ts`) and save them as they're
 changed: quick changes are merged and sent as one `PATCH` once they pause
 (`useAutosave` in `apps/web/src/hooks/debounce.ts` and `apps/mobile/src/lib/debounce.ts`).
 
+The web's welcome tour ends on the two widest choices, so a new learner makes
+them before anything is sent ("Hear from us your way" in
+`apps/web/src/components/app/onboarding.tsx`): **Email** is
+`notifyEmailReminders`, and **Push** turns push on for that browser, as the
+button in Settings does.
+
 ## What triggers a notification
 
 - **Account and security:** welcome, email confirmed, a sign-in from a different IP
@@ -150,6 +156,80 @@ the admin page, which says so beside an outside link.
 | `POST /api/admin/push` | `{ id?, title, body, href?, audience }` → sends it |
 | `GET /api/admin/push/:id` | `?q&page&pageSize` → the broadcast and a page of the learners it went to, each with their devices and how the push fared on them |
 
+## Emails the admin sends
+
+Email Management, at `/admin/email` (beside Push Management;
+`apps/web/src/components/admin/admin-email-view.tsx`), is for an email written
+by hand: what's new, an invitation to get the app, a nudge to come back, a
+service notice. It's laid out like every other email (see [Emails](#emails)), so
+the admin only writes a subject, a label, a heading and the message, picks an
+illustration and says where the button leads.
+
+**The message** is plain text. A blank line starts a paragraph; lines that all
+start with `- ` become a ticked list and lines that start `1.` numbered steps;
+`**bold**` is set bold and an `https://` address becomes a link. Everything else
+is escaped. Two switches add the learner's first name ("Hi Ada,") and, under the
+button, where they are in the course: their next lesson and progress, or the
+first lesson and the route through the course for someone who hasn't started.
+Five starting points fill the form in and aim it: **What's new**, **Get the app**
+(learners on the web without the app), **Update the app** (the iOS app, earlier
+than a version to fill in), **We miss you** (not practised in 30 days) and
+**Service notice**. As in Push Management, none asks for a rating: the iOS app
+does that itself (see "The iOS app's request for a rating" below).
+
+**Who gets it** (`EmailAudience` in `apps/api/src/domain/email-broadcasts.ts`).
+Only a confirmed address is ever written to.
+
+- **Everyone**, **a segment**, or **chosen learners** found by name, email or
+  username.
+- A segment picks where a learner uses FreeMathCamp (anywhere, the iOS app, the
+  web, or the web without the app), read from where they signed up, where
+  they're signed in and where push is on; for the iOS app, a rule on the app
+  version (the newest one the learner has signed in or turned push on with, so
+  it can lag behind an update until they next open the app); when they last
+  practised; and when they joined.
+- **Leave out learners who turned optional emails off** is on by default. Such
+  an email carries the unsubscribe link and `List-Unsubscribe` headers, and says
+  it was sent because optional emails are on. Turned off, the email is a
+  **notice**: it reaches every confirmed address, carries no unsubscribe link
+  and says it's about the account. Keep that for what a learner needs to know.
+
+**Before it goes.** The preview beside the form is the email itself, laid out by
+the API for the admin's own account as it's written, at full size as a desktop
+or a phone shows it. **Send to me first** sends that to the admin's address with
+`[Test]` before the subject and stores nothing. The count of learners is worked
+out by the API as the audience changes, with how many it leaves out for having
+optional emails off, and nothing goes out until it's confirmed.
+
+**Sending.** The email is stored with a row for each learner
+(`email_broadcasts`, `email_broadcast_recipients`), and those rows are the
+outbox. A worker (`deliverBroadcastEmail` in
+`apps/api/src/application/email-broadcasts.ts`) sends them one at a time, about
+90 a minute, to stay inside the mail provider's rate limit; a send the provider
+refuses is tried again after 4, 16 and 64 minutes. A learner who turns optional
+emails off after it was sent, but before their turn, is skipped. Without
+`RESEND_API_KEY` emails are written to the server's log, and the page says so.
+
+| State | Means |
+| --- | --- |
+| Going out | Waiting its turn, or being tried again |
+| Sent | Handed to the mail provider, which is as far as the API can see |
+| Not sent | The learner turned optional emails off, or their account changed, before their turn |
+| Failed | The provider didn't take it after four tries; "Try them again" on the email starts those over |
+
+Opens and clicks aren't tracked (see the note on click tracking under
+[Emails](#emails)). A learner's data export lists the emails they were sent.
+
+| Method & path | Does |
+| --- | --- |
+| `GET /api/admin/email` | Who can be emailed, whether a mail provider is set up, the app versions in use, and the last 50 emails with how delivery went |
+| `POST /api/admin/email/audience` | `{ audience }` → `{ learners, leftOut }`: who it would reach now, and how many it leaves out for having optional emails off |
+| `POST /api/admin/email/preview` | `{ message, optional? }` → `{ subject, html, text }`, written to the admin |
+| `POST /api/admin/email/test` | `{ message, optional? }` → sends it to the admin alone |
+| `POST /api/admin/email` | `{ id?, message, audience }` → stores it and starts sending |
+| `GET /api/admin/email/:id` | `?q&status&page&pageSize` → the email and a page of the learners it went to, each with how it fared |
+| `POST /api/admin/email/:id/retry` | Starts the failed sends over |
+
 ## The iOS app's request for a rating
 
 The iOS app asks for a rating once, with Apple's own prompt: the sheet of stars
@@ -205,7 +285,9 @@ time of a new sign-in.
 
 - **Artwork** lives in `apps/web/public/email/*.png` and is served by the site.
   It's drawn in `apps/web/scripts/generate-email-art.mjs`; run
-  `pnpm --filter @fmc/web email-art` after changing a scene.
+  `pnpm --filter @fmc/web email-art` after changing a scene (add scene names to
+  redraw only those). A new scene also goes in `EMAIL_ART` in the templates and
+  in `apps/web/src/lib/api.ts`, which is what Email Management offers.
 - **Preview** every email in a browser with `pnpm --filter @fmc/api emails`
   (writes HTML to `apps/api/.email-preview`; run the web app alongside so the
   artwork loads).

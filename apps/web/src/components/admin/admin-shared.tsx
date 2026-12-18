@@ -1,4 +1,4 @@
-import { Megaphone, ShieldAlert, Users } from "lucide-react";
+import { Mail, Megaphone, ShieldAlert, Users } from "lucide-react";
 import Link from "next/link";
 import { ButtonLink } from "@/components/app/button-link";
 import { COURSE_ID } from "@/lib/course";
@@ -8,9 +8,10 @@ import { cn } from "@/lib/utils";
 export const ADMIN_PAGES = [
   { href: "/admin", label: "User Management", detail: "Analytics and accounts", icon: Users },
   { href: "/admin/push", label: "Push Management", detail: "Send and review pushes", icon: Megaphone },
+  { href: "/admin/email", label: "Email Management", detail: "Send and review emails", icon: Mail },
 ] as const;
 
-/** Heads each page of Administration: where you are, and the way to the other page. */
+/** Heads each page of Administration: where you are, and the way to the others. */
 export function AdminNav({ current }: { current: (typeof ADMIN_PAGES)[number]["href"] }) {
   return (
     <nav aria-label="Administration" className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -45,8 +46,15 @@ export const adminKeys = {
   push: ["admin", "push"] as const,
   /** `audience` is the audience as JSON, so the same one is only counted once. */
   pushReach: (audience: string) => ["admin", "push", "reach", audience] as const,
-  pushLearners: (q: string) => ["admin", "push", "learners", q] as const,
   pushDetail: (id: string, q: string, page: number) => ["admin", "push", "detail", id, q, page] as const,
+  /** Accounts found while choosing who to send a push or an email to. */
+  learners: (q: string) => ["admin", "learners", q] as const,
+  /** Everything about emails starts with this, so one invalidation refreshes it all. */
+  email: ["admin", "email"] as const,
+  emailReach: (audience: string) => ["admin", "email", "reach", audience] as const,
+  /** `draft` is the message as JSON, so the same one is only laid out once. */
+  emailPreview: (draft: string) => ["admin", "email", "preview", draft] as const,
+  emailDetail: (id: string, q: string, status: string, page: number) => ["admin", "email", "detail", id, q, status, page] as const,
 };
 
 /** What anyone but the admin sees on an admin page. */

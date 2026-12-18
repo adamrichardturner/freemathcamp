@@ -1,6 +1,7 @@
 import type { LearningMode } from "@fmc/curriculum";
 import { Context, type Effect } from "effect";
 import type { Audience, Practised } from "../domain/broadcasts";
+import type { AudienceLearner, EmailAudience, EmailMessage, Joined } from "../domain/email-broadcasts";
 import type { ClientPlatform, SignupMethod } from "../domain/devices";
 import type { Conflict, DatabaseError, EmailDeliveryError } from "../domain/errors";
 import type { NotificationDraft, StoredTopicPreferences } from "../domain/notifications";
@@ -8,6 +9,7 @@ import type { ReminderWindow } from "../domain/reminders";
 import type {
   AccountEventKind,
   BroadcastDeviceStatus,
+  EmailBroadcastStatus,
   ExerciseProgress,
   ExerciseProgressUpdate,
   ItemResult,
@@ -136,6 +138,8 @@ export interface OutgoingEmail {
   headers?: Record<string, string>;
 }
 export interface EmailSenderShape {
+  /** False when there's no mail provider: emails are written to the log instead (development and tests). */
+  readonly live: boolean;
   send(email: OutgoingEmail): Effect.Effect<void, EmailDeliveryError>;
 }
 export class EmailSender extends Context.Tag("EmailSender")<EmailSender, EmailSenderShape>() {}
@@ -346,6 +350,8 @@ export interface AdminUserRow {
   signupPlatform: ClientPlatform | null;
   signupMethod: SignupMethod | null;
   signupUserAgent: string | null;
+  /** Optional emails are on for the account. */
+  optionalEmails: boolean;
   /** Signed in right now in the iOS app, and in a browser. */
   usesIos: boolean;
   usesWeb: boolean;
@@ -543,6 +549,78 @@ export interface BroadcastRepositoryShape {
   settleRest(id: string, userId: string, status: BroadcastDeviceStatus): Db<void>;
 }
 export class BroadcastRepository extends Context.Tag("BroadcastRepository")<BroadcastRepository, BroadcastRepositoryShape>() {}
+
+/* ---- Emails the admin sends by hand ---- */
+
+export interface NewEmailBroadcast {
+  id: string;
+  message: EmailMessage;
+  audience: EmailAudience;
+  /** The learners it's going to. */
+  userIds: readonly string[];
+  sentBy: string;
+}
+
+/** Learners by what became of the email for them. */
+export type EmailDelivery = Record<EmailBroadcastStatus, number>;
+
+export interface EmailBroadcastRow {
+  id: string;
+  message: EmailMessage;
+  audience: EmailAudience;
+  learners: number;
+  /** The admin's name; null if that account has gone. */
+  sentBy: string | null;
+  createdAt: Date;
+  delivery: EmailDelivery;
+}
+
+/** A learner an email went to, and how it fared. */
+export interface EmailBroadcastRecipient {
+  userId: string;
+  name: string;
+  email: string;
+  status: EmailBroadcastStatus;
+  settledAt: Date | null;
+}
+
+/** One email claimed from the outbox, with what it takes to write it. */
+export interface ClaimedEmail {
+  id: string;
+  broadcastId: string;
+  userId: string;
+  /** How many times it has been tried, this one included. */
+  attempts: number;
+}
+
+export interface EmailBroadcastRepositoryShape {
+  /**
+   * Every learner with a confirmed email that these rules allow, with what's
+   * known of where they use FreeMathCamp. Which of them an audience picks by
+   * platform and app version is decided by the caller, since that's read from
+   * their user agents.
+   */
+  learners(filter: { userIds?: readonly string[] | undefined; practised?: Practised | undefined; joined?: Joined | undefined }): Db<AudienceLearner[]>;
+  /**
+   * Stores an email and a row for each learner it's going to, all or nothing.
+   * Returns false, storing nothing, when one with this id exists, so a retried
+   * request can't send the same email twice.
+   */
+  create(broadcast: NewEmailBroadcast): Db<boolean>;
+  find(id: string): Db<EmailBroadcastRow | undefined>;
+  /** Newest first. */
+  recent(limit: number): Db<EmailBroadcastRow[]>;
+  /** What an email said and who it was for, without the counts: all the worker needs. */
+  content(id: string): Db<{ message: EmailMessage; audience: EmailAudience } | undefined>;
+  /** The learners an email went to, by name, a page at a time. `query` matches a name, email or username; `status` keeps those it fared one way for. */
+  recipients(id: string, page: { query: string; status?: EmailBroadcastStatus | undefined; limit: number; offset: number }): Db<{ recipients: EmailBroadcastRecipient[]; total: number }>;
+  /** Leases a batch of emails awaiting delivery so concurrent workers don't double-send. */
+  claim(limit: number, leaseMs: number): Db<ClaimedEmail[]>;
+  finish(id: string, status: EmailBroadcastStatus, retryAt?: Date): Db<void>;
+  /** Puts an email's failed sends back in the outbox. Returns how many. */
+  retryFailed(id: string): Db<number>;
+}
+export class EmailBroadcastRepository extends Context.Tag("EmailBroadcastRepository")<EmailBroadcastRepository, EmailBroadcastRepositoryShape>() {}
 
 /** A lease so a background job runs on one API instance at a time. */
 export interface JobLeaseRepositoryShape {

@@ -2,10 +2,12 @@ import { randomBytes, randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { handle } from "./helpers";
+import { deliverBroadcastEmail } from "../src/application/email-broadcasts";
 import { ADMIN_EMAIL, isAdmin } from "../src/domain/admin";
 import { createApp } from "../src/http/app";
 import { makeRuntime, type AppRuntime } from "../src/http/runtime";
 import { createKysely } from "../src/infrastructure/db/database";
+import { outbox } from "../src/infrastructure/email/senders";
 import { hashToken, newSessionToken } from "../src/infrastructure/security/tokens";
 
 describe("isAdmin", () => {
@@ -23,6 +25,16 @@ const ORIGIN = "http://localhost:3000";
 const enabled = !!process.env.DATABASE_URL;
 const PASSWORD = "correct-horse-42";
 const SOME_ID = "00000000-0000-4000-8000-000000000000";
+
+/** An email as the admin's form sends it. */
+const EMAIL = {
+  subject: "Version 1.6 is here",
+  eyebrow: "What's new",
+  heading: "Practice modes, and a faster start",
+  body: "There's a new way to practise.\n\n- Challenge mode\n- Reviews that fit your day",
+  art: "news",
+  button: { label: "See what's new", href: "/learn" },
+};
 
 describe.skipIf(!enabled)("admin API", () => {
   let runtime: AppRuntime;
@@ -55,8 +67,8 @@ describe.skipIf(!enabled)("admin API", () => {
     await runtime.dispose();
   });
 
-  const signUp = async (verified = true) => {
-    const agent = request.agent(app);
+  const signUp = async (verified = true, on = app) => {
+    const agent = request.agent(on);
     const email = `admin-target+${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
     expect((await agent.post("/api/auth/register").set("Origin", ORIGIN).send({ email, password: PASSWORD, displayName: "Learner", username: handle() })).status).toBe(201);
     if (verified) await db.updateTable("users").set({ email_verified_at: new Date() }).where("email", "=", email).execute();
@@ -82,6 +94,13 @@ describe.skipIf(!enabled)("admin API", () => {
       ["post", "/api/admin/push/audience", { audience: { userIds: [id] } }],
       ["get", `/api/admin/push/${id}`],
       ["post", "/api/admin/push", { title: "Hello", body: "From someone who isn't the admin.", audience: { userIds: [id] } }],
+      ["get", "/api/admin/email"],
+      ["post", "/api/admin/email/audience", { audience: { userIds: [id] } }],
+      ["post", "/api/admin/email/preview", { message: EMAIL }],
+      ["post", "/api/admin/email/test", { message: EMAIL }],
+      ["post", "/api/admin/email", { message: EMAIL, audience: { userIds: [id] } }],
+      ["get", `/api/admin/email/${id}`],
+      ["post", `/api/admin/email/${id}/retry`, {}],
     ] as const;
 
   it("refuses signed-out callers on every route", async () => {
@@ -218,6 +237,135 @@ describe.skipIf(!enabled)("admin API", () => {
     expect((await asAdmin("get", `/api/admin/push/${id}?q=nobody-by-this-name`)).body).toMatchObject({ total: 0, recipients: [] });
     expect((await asAdmin("get", `/api/admin/push/${randomUUID()}`)).status).toBe(404);
     expect((await asAdmin("get", "/api/admin/push/not-an-id")).status).toBe(400);
+  });
+
+  it("sends an email to the learners an audience picks", async () => {
+    const appAgent = (version: string) => `FreeMathCamp/${version} iOS (iPhone 16 Pro; iOS 18.1; phone)`;
+    const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    // Its own app, so these sign-ups don't count towards the limit the rest of this file shares.
+    const own = createApp(runtime, { webOrigin: ORIGIN, secureCookies: false });
+    const signIn = (email: string, agent: string, native = false) => {
+      const req = request(own).post("/api/auth/login").set("User-Agent", agent);
+      return (native ? req.set("x-fmc-client", "ios") : req.set("Origin", ORIGIN)).send({ email, password: PASSWORD });
+    };
+
+    // One learner on the web alone, one also on an older app, one on the newest app who turned optional emails off, and one who never confirmed their address.
+    const onWeb = await signUp(true, own);
+    const older = await signUp(true, own);
+    const quiet = await signUp(true, own);
+    const unconfirmed = await signUp(false, own);
+    const theirs = (from: number, subject: string) => outbox.slice(from).filter((m) => m.subject === subject && [onWeb, older, quiet, unconfirmed].some((l) => l.email === m.to));
+    expect((await signIn(onWeb.email, CHROME)).status).toBe(200);
+    expect((await signIn(older.email, appAgent("1.5.1"), true)).status).toBe(200);
+    expect((await signIn(quiet.email, appAgent("1.6.0"), true)).status).toBe(200);
+    expect((await quiet.agent.patch("/api/me/preferences").set("Origin", ORIGIN).send({ notifyEmailReminders: false })).status).toBe(200);
+
+    // Counted among these four, so other tests' accounts don't change the numbers. An unconfirmed address is never written to.
+    const userIds = [onWeb.id, older.id, quiet.id, unconfirmed.id];
+    const count = async (audience: object) => (await asAdmin("post", "/api/admin/email/audience", { audience: { userIds, ...audience } })).body;
+    expect(await count({})).toEqual({ learners: 2, leftOut: 1 });
+    expect(await count({ respectOptOut: false })).toEqual({ learners: 3, leftOut: 0 });
+    expect(await count({ platform: "ios", respectOptOut: false })).toEqual({ learners: 2, leftOut: 0 });
+    expect(await count({ platform: "web_only", respectOptOut: false })).toEqual({ learners: 1, leftOut: 0 });
+    expect(await count({ platform: "ios", appVersion: { op: "lt", version: "1.6.0" } })).toEqual({ learners: 1, leftOut: 0 });
+    expect(await count({ platform: "ios", appVersion: { op: "gte", version: "1.6.0" } })).toEqual({ learners: 0, leftOut: 1 });
+    // Nobody here has practised yet, and all of them have just joined.
+    expect(await count({ practised: "never", joined: "last7" })).toEqual({ learners: 2, leftOut: 1 });
+    expect(await count({ practised: "active30" })).toEqual({ learners: 0, leftOut: 0 });
+    expect(await count({ joined: "before30" })).toEqual({ learners: 0, leftOut: 0 });
+
+    // An audience that can't mean anything, a link off the site's rules, an unknown illustration and an empty message are all refused.
+    const olderApps = { userIds, platform: "ios", appVersion: { op: "lt", version: "1.6.0" } };
+    expect((await asAdmin("post", "/api/admin/email/audience", { audience: { appVersion: { op: "lt", version: "1.6.0" } } })).status).toBe(400);
+    expect((await asAdmin("post", "/api/admin/email/audience", { audience: { platform: "android" } })).status).toBe(400);
+    for (const href of ["//evil.example", "http://insecure.example", "learn", "javascript:alert(1)"])
+      expect((await asAdmin("post", "/api/admin/email", { message: { ...EMAIL, button: { label: "Go", href } }, audience: olderApps })).status, href).toBe(400);
+    expect((await asAdmin("post", "/api/admin/email", { message: { ...EMAIL, art: "kitten" }, audience: olderApps })).status).toBe(400);
+    expect((await asAdmin("post", "/api/admin/email", { message: { ...EMAIL, body: "   " }, audience: olderApps })).status).toBe(400);
+    expect((await asAdmin("post", "/api/admin/email", { message: { ...EMAIL, subject: "Two\nlines" }, audience: olderApps })).status).toBe(400);
+    const nobody = await asAdmin("post", "/api/admin/email", { message: EMAIL, audience: { ...olderApps, appVersion: { op: "lt", version: "1.0" } } });
+    expect(nobody.status).toBe(400);
+    expect(nobody.body.error.message).toMatch(/Nobody/);
+
+    // The preview is the email itself, written to the admin; a test goes to the admin's own address and nowhere else, and isn't kept.
+    const preview = await asAdmin("post", "/api/admin/email/preview", { message: EMAIL });
+    expect(preview.status).toBe(200);
+    expect(preview.body.subject).toBe("Version 1.6 is here");
+    expect(preview.body.html).toContain("Practice modes, and a faster start</h1>");
+    expect(preview.body.html).toContain(`href="${ORIGIN}/learn"`);
+    expect(preview.body.html).toContain("Unsubscribe from all optional emails");
+    expect((await asAdmin("post", "/api/admin/email/preview", { message: EMAIL, optional: false })).body.html).not.toContain("Unsubscribe");
+    const before = outbox.length;
+    expect((await asAdmin("post", "/api/admin/email/test", { message: EMAIL })).body).toEqual({ to: ADMIN_EMAIL });
+    expect(outbox.slice(before)).toMatchObject([{ to: ADMIN_EMAIL, subject: "[Test] Version 1.6 is here" }]);
+
+    // Sending stores the email with a row for each learner it's going to. The same request again (a retry, say) sends nothing more.
+    const id = randomUUID();
+    const audience = { userIds, respectOptOut: true };
+    const sent = await asAdmin("post", "/api/admin/email", { id, message: EMAIL, audience });
+    expect(sent.status).toBe(201);
+    expect(sent.body).toEqual({ id, learners: 2, duplicate: false });
+    expect((await asAdmin("post", "/api/admin/email", { id, message: EMAIL, audience })).body).toMatchObject({ id, duplicate: true });
+    expect(await db.selectFrom("email_broadcast_recipients").select("user_id").where("broadcast_id", "=", id).execute()).toHaveLength(2);
+
+    // One of them unsubscribes before it has gone out, so the worker leaves them be and emails the other, in the real layout.
+    expect((await older.agent.patch("/api/me/preferences").set("Origin", ORIGIN).send({ notifyEmailReminders: false })).status).toBe(200);
+    const from = outbox.length;
+    while ((await runtime.runPromise(deliverBroadcastEmail({ pauseMs: 0 }))) > 0);
+    const delivered = theirs(from, "Version 1.6 is here");
+    expect(delivered.map((m) => m.to)).toEqual([onWeb.email]);
+    expect(delivered[0]!.html).toContain("Hi Learner,");
+    expect(delivered[0]!.html).toContain(`${ORIGIN}/email/news.png`);
+    expect(delivered[0]!.headers).toMatchObject({ "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
+
+    // It's in the history with who it was aimed at and how it went; chosen learners are counted, not listed.
+    const overview = await asAdmin("get", "/api/admin/email");
+    expect(overview.status).toBe(200);
+    expect(overview.body.sender).toMatchObject({ live: false });
+    expect(overview.body.reach.learners).toBeGreaterThanOrEqual(3);
+    expect(overview.body.reach.emailsOn).toBeLessThan(overview.body.reach.learners);
+    expect((overview.body.appVersions as { version: string }[]).map((v) => v.version)).toEqual(expect.arrayContaining(["1.6.0", "1.5.1"]));
+    const listed = (overview.body.broadcasts as { id: string }[]).find((b) => b.id === id)!;
+    expect(listed).toMatchObject({ message: { subject: "Version 1.6 is here", art: "news", greeting: true, progress: false }, learners: 2, audience: { platform: "all", chosen: 4, respectOptOut: true }, delivery: { pending: 0, sent: 1, failed: 0, skipped: 1 } });
+    expect(listed).not.toHaveProperty("audience.userIds");
+
+    // Each email lists the accounts it went to and how it fared for each, searchable and by outcome.
+    const detail = await asAdmin("get", `/api/admin/email/${id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body).toMatchObject({ broadcast: { id, learners: 2 }, total: 2, page: 1 });
+    expect((detail.body.recipients as { id: string; status: string }[]).map((r) => [r.id, r.status]).sort()).toEqual(
+      [
+        [onWeb.id, "sent"],
+        [older.id, "skipped"],
+      ].sort(),
+    );
+    expect((await asAdmin("get", `/api/admin/email/${id}?status=skipped`)).body).toMatchObject({ total: 1, recipients: [{ id: older.id, email: older.email }] });
+    expect((await asAdmin("get", `/api/admin/email/${id}?q=${encodeURIComponent(onWeb.email.toUpperCase())}`)).body).toMatchObject({ total: 1, recipients: [{ id: onWeb.id }] });
+    expect((await asAdmin("get", `/api/admin/email/${randomUUID()}`)).status).toBe(404);
+    expect((await asAdmin("get", "/api/admin/email/not-an-id")).status).toBe(400);
+
+    // A notice goes to everyone with a confirmed address whatever their email setting, and says so instead of offering an unsubscribe.
+    const notice = await asAdmin("post", "/api/admin/email", { message: { ...EMAIL, subject: "Planned maintenance" }, audience: { userIds, respectOptOut: false } });
+    expect(notice.body).toMatchObject({ learners: 3, duplicate: false });
+    const start = outbox.length;
+    while ((await runtime.runPromise(deliverBroadcastEmail({ pauseMs: 0 }))) > 0);
+    const notices = theirs(start, "Planned maintenance");
+    expect(notices.map((m) => m.to).sort()).toEqual([onWeb.email, older.email, quiet.email].sort());
+    expect(notices.every((m) => !m.html.includes("Unsubscribe") && m.headers === undefined)).toBe(true);
+
+    // Sends that failed can be tried again, and only those: there are none until one is marked as failed.
+    expect((await asAdmin("post", `/api/admin/email/${id}/retry`, {})).body).toEqual({ retried: 0 });
+    await db.updateTable("email_broadcast_recipients").set({ status: "failed" }).where("broadcast_id", "=", id).where("user_id", "=", onWeb.id).execute();
+    expect((await asAdmin("get", `/api/admin/email/${id}?status=failed`)).body).toMatchObject({ total: 1, broadcast: { delivery: { sent: 0, failed: 1, skipped: 1 } } });
+    expect((await asAdmin("post", `/api/admin/email/${id}/retry`, {})).body).toEqual({ retried: 1 });
+    const again = outbox.length;
+    while ((await runtime.runPromise(deliverBroadcastEmail({ pauseMs: 0 }))) > 0);
+    expect(theirs(again, "Version 1.6 is here").map((m) => m.to)).toEqual([onWeb.email]);
+    expect((await asAdmin("post", `/api/admin/email/${randomUUID()}/retry`, {})).status).toBe(404);
+
+    // The learner's own data export names the emails they were sent.
+    const exported = (await onWeb.agent.get("/api/me/export")).body;
+    expect(exported.emailsFromFreeMathCamp).toEqual(expect.arrayContaining([expect.objectContaining({ subject: "Version 1.6 is here" }), expect.objectContaining({ subject: "Planned maintenance", status: "sent" })]));
   });
 
   it("lets the admin see analytics and find accounts", async () => {

@@ -39,25 +39,31 @@ const counted = (n: number, word: string) => `${num(n)} ${plural(n, word)}`;
 const percent = (part: number, whole: number) => Math.round((part / Math.max(1, whole)) * 100);
 
 /** The illustrations in apps/web/public/email (drawn by apps/web/scripts/generate-email-art.mjs), one per email. */
-type Art =
-  | "verify"
-  | "reset"
-  | "security"
-  | "signin"
-  | "linked"
-  | "password"
-  | "key"
-  | "support"
-  | "devices"
-  | "fresh"
-  | "start"
-  | "comeback"
-  | "week"
-  | "unit"
-  | "summit"
-  | "problems"
-  | "promoted"
-  | "league";
+export const EMAIL_ART = [
+  "verify",
+  "reset",
+  "security",
+  "signin",
+  "linked",
+  "password",
+  "key",
+  "support",
+  "devices",
+  "fresh",
+  "start",
+  "comeback",
+  "week",
+  "unit",
+  "summit",
+  "problems",
+  "promoted",
+  "league",
+  // For emails the admin writes (application/email-broadcasts.ts).
+  "news",
+  "app",
+  "rating",
+] as const;
+export type Art = (typeof EMAIL_ART)[number];
 
 /**
  * Where a learner stands when an email is sent (see application/email-progress):
@@ -98,6 +104,8 @@ const panelTitle = (label: string, right = "") =>
 const strong = (text: string) => `<b style="color:${C.text}">${escape(text)}</b>`;
 const dot = (color: string) => `<span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:${color}"></span>`;
 const gap = (px: number) => `<div style="height:${px}px;line-height:${px}px;font-size:0">&nbsp;</div>`;
+/** A paragraph of the message; `html` is trusted (escaped by the caller). */
+const paragraph = (html: string) => `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:${C.muted}">${html}</p>`;
 
 /** A progress bar: each segment's share (0 to 1) in its colour, the rest as empty track. */
 const bar = (segments: { share: number; color: string }[], height = 10) => {
@@ -152,14 +160,14 @@ const lessonCard = (lesson: { title: string; unit?: string | undefined }, label 
 ${href ? `<div style="margin-top:8px;font-size:13px;line-height:1.5"><a href="${escape(href)}" style="color:${C.primary};font-weight:600;text-decoration:none">Open lesson &rarr;</a></div>` : ""}
 </td></tr></table>`;
 
-/** Ticked benefits, or numbered steps when `numbered`. */
-const checklist = (items: string[], numbered = false) => `
+/** Ticked benefits, or numbered steps when `numbered`. `render` turns an item into HTML (escaping it, by default). */
+const checklist = (items: string[], numbered = false, render: (item: string) => string = escape) => `
 <table ${TABLE} style="margin:0 0 24px">
 ${items
   .map(
     (item, i) => `<tr><td valign="top" style="padding:0 12px 10px 0">
 <div style="width:24px;height:24px;border-radius:12px;background:${numbered ? C.primarySoft : C.success};color:${numbered ? C.primary : "#ffffff"};font-size:13px;line-height:24px;font-weight:700;text-align:center">${numbered ? i + 1 : "&#10003;"}</div>
-</td><td valign="top" style="padding:1px 0 10px;font-size:15px;line-height:1.5;color:${C.text}">${escape(item)}</td></tr>`,
+</td><td valign="top" style="padding:1px 0 10px;font-size:15px;line-height:1.5;color:${C.text}">${render(item)}</td></tr>`,
   )
   .join("\n")}
 </table>`;
@@ -410,7 +418,7 @@ const layout = ({ origin, art, eyebrow, heading, preheader, paragraphs, blocks =
 <tr><td style="padding:32px 32px 28px">
 <div style="margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:${C.primary}">${escape(eyebrow)}</div>
 <h1 style="margin:0 0 16px;font-family:${DISPLAY};font-size:34px;line-height:1.15;font-weight:400;letter-spacing:-0.01em;color:${C.text}">${escape(heading)}</h1>
-${paragraphs.map((p) => `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:${C.muted}">${escape(p)}</p>`).join("\n")}
+${paragraphs.map((p) => paragraph(escape(p))).join("\n")}
 ${blocks}
 <table ${TABLE} style="margin-top:8px"><tr><td style="border-radius:12px;background:${C.primary}">
 <a href="${escape(cta.href)}" style="display:inline-block;padding:15px 28px;font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:12px">${escape(cta.label)} &rarr;</a>
@@ -787,5 +795,147 @@ export const notificationEmail = ({
       links,
     }),
     ...(oneClickUnsubscribe && { headers: { "List-Unsubscribe": `<${oneClickUnsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }),
+  };
+};
+
+/* ---- Emails the admin writes by hand (application/email-broadcasts.ts) ---- */
+
+/** What the admin wrote; the button's link is already a full address. */
+export interface AnnouncementContent {
+  subject: string;
+  /** The line mail apps show beside the subject; the start of the message when null. */
+  preheader: string | null;
+  /** Small label above the heading. */
+  eyebrow: string;
+  heading: string;
+  /**
+   * Plain text. A blank line starts a new paragraph; lines that all begin "- "
+   * become a ticked list and lines that all begin "1." numbered steps.
+   * **Bold** is set bold and an https:// address becomes a link.
+   */
+  body: string;
+  art: Art;
+  button: { label: string; href: string };
+  /** Opens with "Hi <first name>,". */
+  greeting: boolean;
+  /** Adds where the learner stands in the course under the button. */
+  progress: boolean;
+}
+
+const WEB_ADDRESS = /https:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]]/g;
+const BULLET = /^[-•*]\s+/;
+const NUMBERED = /^\d{1,2}[.)]\s+/;
+
+/** One run of the admin's text as HTML: escaped, with **bold** and web addresses marked up. */
+const inline = (text: string) => {
+  const bold = (plain: string) => escape(plain).replace(/\*\*([^*]+)\*\*/g, (_, b: string) => `<b style="color:${C.text}">${b}</b>`);
+  let html = "";
+  let at = 0;
+  for (const found of text.matchAll(WEB_ADDRESS)) {
+    html += `${bold(text.slice(at, found.index))}<a href="${escape(found[0])}" style="color:${C.primary};text-decoration:underline;word-break:break-word">${escape(found[0])}</a>`;
+    at = found.index + found[0].length;
+  }
+  return html + bold(text.slice(at));
+};
+
+/** The message split where blank lines fall, each part's lines trimmed. */
+const messageParts = (body: string) =>
+  body
+    .replace(/\r\n?/g, "\n")
+    .split(/\n[ \t]*\n/)
+    .map((part) => part.split("\n").map((line) => line.trim()).filter(Boolean))
+    .filter((lines) => lines.length > 0);
+
+const messageHtml = (body: string) =>
+  messageParts(body)
+    .map((lines) =>
+      lines.every((l) => BULLET.test(l))
+        ? checklist(lines.map((l) => l.replace(BULLET, "")), false, inline)
+        : lines.every((l) => NUMBERED.test(l))
+          ? checklist(lines.map((l) => l.replace(NUMBERED, "")), true, inline)
+          : paragraph(lines.map(inline).join("<br>")),
+    )
+    .join("\n");
+
+/** The opening of the message as one plain line, for mail apps to show beside the subject. */
+const messageOpening = (body: string) => {
+  const first = (messageParts(body)[0] ?? []).map((l) => l.replace(BULLET, "").replace(NUMBERED, "")).join(" ").replace(/\*\*/g, "");
+  return first.length > 150 ? `${first.slice(0, 149).trimEnd()}…` : first;
+};
+
+/**
+ * An email the admin wrote, in the same layout as every other. Optional ones
+ * follow the learner's email setting, so they say so and carry an unsubscribe
+ * link; a notice is sent whatever that setting is, and says that instead.
+ */
+export const announcementEmail = ({
+  name,
+  message,
+  optional,
+  unsubscribe,
+  oneClickUnsubscribe,
+  settings,
+  origin,
+  progress,
+}: {
+  name: string;
+  message: AnnouncementContent;
+  /** Whether it was only sent to learners with optional emails on. */
+  optional: boolean;
+  unsubscribe?: string | undefined;
+  oneClickUnsubscribe?: string | undefined;
+  settings: string;
+  origin: string;
+  /** Where the learner stands now, shown when the message asks for it. */
+  progress?: EmailProgress | undefined;
+}) => {
+  const greeting = `Hi ${firstName(name)},`;
+  const body = message.body.replace(/\r\n?/g, "\n").trim();
+  const reason = optional
+    ? "You're receiving this because optional emails are switched on for your FreeMathCamp account."
+    : "This is a message about your FreeMathCamp account, so it's sent whatever your email settings.";
+  const links = [...(optional && unsubscribe ? [{ label: "Unsubscribe from all optional emails", href: unsubscribe }] : []), { label: "Notification settings", href: settings }];
+
+  // A learner who has started sees how far they've come; one who hasn't sees where the course begins.
+  const started = progress && progress.started > 0 ? progress : undefined;
+  const places: Place[] = started ? ["plan", "course", "progress"] : ["plan", "course"];
+  const next = started?.next;
+  const more = !message.progress
+    ? ""
+    : started
+      ? `${next ? lessonCard(next, "Next up", lessonUrl(origin, next.id)) : ""}${progressPanel(started, "Where you are")}${started.week.some((d) => d.problems > 0) ? weekChart(started) : ""}${shortcuts(origin, places)}`
+      : `${lessonCard(FIRST_LESSON, "Your first lesson", lessonUrl(origin, FIRST_LESSON.id))}${courseTrail()}${shortcuts(origin, places)}`;
+  const moreLines = !message.progress
+    ? []
+    : [
+        ...(started ? [...(next ? [`Next up: ${next.title}${next.unit ? ` (${next.unit})` : ""}\n${lessonUrl(origin, next.id)}`] : []), ...progressLines(started)] : [`Your first lesson: ${FIRST_LESSON.title}\n${lessonUrl(origin, FIRST_LESSON.id)}`]),
+        ...shortcutLines(origin, places),
+      ];
+
+  return {
+    subject: message.subject,
+    text: [
+      ...(message.greeting ? [greeting] : []),
+      body,
+      `${message.button.label}: ${message.button.href}`,
+      ...(moreLines.length ? [moreLines.join("\n")] : []),
+      appLine(),
+      signOff,
+      `${reason}\n${links.map((l) => `${l.label}: ${l.href}`).join("\n")}`,
+    ].join("\n\n"),
+    html: layout({
+      origin,
+      art: message.art,
+      eyebrow: message.eyebrow,
+      heading: message.heading,
+      preheader: message.preheader?.trim() || messageOpening(body),
+      paragraphs: message.greeting ? [greeting] : [],
+      blocks: messageHtml(body),
+      cta: message.button,
+      more,
+      reason,
+      links,
+    }),
+    ...(optional && oneClickUnsubscribe && { headers: { "List-Unsubscribe": `<${oneClickUnsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }),
   };
 };
