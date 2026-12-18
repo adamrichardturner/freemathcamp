@@ -1,5 +1,11 @@
 # @fmc/api
 
+## 0.7.0
+
+### Minor Changes
+
+- [#61](https://github.com/adamrichardturner/freemathcamp/pull/61) [`63cb5b0`](https://github.com/adamrichardturner/freemathcamp/commit/63cb5b090fc837a8c29d5e31b4ad1fa3ef76617f) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Add Email Management to the admin: write an email in the same design as every other, preview it, send it to yourself first, then to everyone, a segment or chosen learners, and see who it reached. The welcome tour now ends by letting a learner choose email, push, both or neither.
+
 ## 0.6.1
 
 ### Patch Changes
