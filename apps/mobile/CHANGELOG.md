@@ -1,5 +1,11 @@
 # @fmc/mobile
 
+## 1.6.0
+
+### Minor Changes
+
+- [#58](https://github.com/adamrichardturner/freemathcamp/pull/58) [`2358393`](https://github.com/adamrichardturner/freemathcamp/commit/2358393ef1f0d8add29c587f5caee715c7c1f2a8) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - The app asks for a rating once, a week after it's installed. A tapped notification can now lead out of the app, to the App Store for an update or a review.
+
 ## 1.5.2
 
 ### Patch Changes
