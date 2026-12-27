@@ -1,5 +1,11 @@
 # @fmc/web
 
+## 0.8.1
+
+### Patch Changes
+
+- [#63](https://github.com/adamrichardturner/freemathcamp/pull/63) [`87d6393`](https://github.com/adamrichardturner/freemathcamp/commit/87d6393ff4015d4229d6a608500c2d877e3f1216) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Update the website to the latest Next.js and get it ready to be served from our own server, next to the API.
+
 ## 0.8.0
 
 ### Minor Changes
