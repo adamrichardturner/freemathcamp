@@ -19,7 +19,9 @@ fi
 
 compose="docker compose -f docker-compose.prod.yml --env-file .env"
 
-$compose build
+# Only the API image: the web image is built in CI and loaded by deploy/vps-web.sh,
+# because a Next.js build needs more memory than this server has to spare.
+$compose build api migrate
 $compose up -d --wait db
 $compose run --rm migrate
 $compose up -d --no-deps --wait --remove-orphans api

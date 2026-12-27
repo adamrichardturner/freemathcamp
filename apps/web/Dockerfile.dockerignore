@@ -1,0 +1,16 @@
+# Build context for apps/web/Dockerfile. Docker uses this file instead of the root
+# .dockerignore (which leaves apps/web out, for the API image). Everything is ignored
+# except what the web build reads.
+*
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!package.json
+!tsconfig.base.json
+!apps/web
+!packages/curriculum
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+**/*.log
+**/*.tsbuildinfo

@@ -153,7 +153,7 @@ In production that is `https://freemathcamp.app/api/auth/google/callback`. Set `
 
 **Development.** `pnpm db:up` starts Postgres on its own. `pnpm dev:docker` also runs the API in a hot-reloading container.
 
-**Production.** `pnpm docker:prod` starts Postgres on a private network, runs migrations as a one-shot job, then starts a read-only, non-root API container. Put a TLS-terminating proxy, or the Next.js app, in front of it.
+**Production.** `pnpm docker:prod` starts Postgres on a private network, runs migrations as a one-shot job, then starts read-only, non-root containers for the API (`127.0.0.1:4100`) and the web app (`127.0.0.1:4005`). Put a TLS-terminating proxy in front of them.
 
 ## Deployment
 
@@ -163,6 +163,19 @@ Pushes to `main` deploy the two halves separately.
 
 Set `API_URL=https://api.freemathcamp.app` and `PROXY_SECRET`.
 
+**Web, on the VPS as well.** The site is moving off Vercel. Until DNS for the apex and `www` points at the VPS, Vercel still serves visitors and the container below runs beside it. `.github/workflows/deploy-web.yml` runs when a push touches `apps/web`, `packages/curriculum`, the lockfile, `docker-compose.prod.yml` or `deploy/vps-web.sh`.
+
+1. Typecheck, lint and run the curriculum tests.
+2. Build the image from `apps/web/Dockerfile` on an arm64 runner (the VPS is arm64 and has too little memory to spare for a Next.js build), start it and request a few pages.
+3. Send the image to the VPS over SSH (`docker save` into `docker load`; no registry), update `/var/www/freemathcamp` to `origin/main`, and run `deploy/vps-web.sh <commit>`.
+4. The script points `freemathcamp-web:latest` at that image and swaps the `web` container once the new one is healthy. It listens on `127.0.0.1:4005` and reaches the API over the private Docker network (`API_URL=http://api:4100`), with `PROXY_SECRET` from the server's `.env`.
+
+The three newest images stay on the server. To go back to one, run `sh deploy/vps-web.sh <commit>` in `/var/www/freemathcamp` (`docker images freemathcamp-web` lists them).
+
+The container has a read-only filesystem, no Linux capabilities, and memory, CPU and process limits. A self-hosted Next.js server has no platform firewall in front of it, so keep `next` on a patched release.
+
+Nginx terminates TLS for `freemathcamp.app` and `www`, proxies to the container and caches optimised images (the container cannot, with nowhere to write). See `deploy/nginx/freemathcamp.app`, which also says how to issue the certificate before DNS moves.
+
 **API and Postgres, on the VPS.** `.github/workflows/deploy-api.yml` runs when a push touches `apps/api`, `packages/curriculum`, the lockfile, `docker-compose.prod.yml` or `deploy/vps.sh`.
 
 1. Typecheck, migrate and run the tests against a Postgres service container.
@@ -171,7 +184,7 @@ Set `API_URL=https://api.freemathcamp.app` and `PROXY_SECRET`.
 
 Nginx terminates TLS for `api.freemathcamp.app` (certbot) and proxies to the API. See `deploy/nginx/api.freemathcamp.app`. Server secrets live in `/var/www/freemathcamp/.env`, taken from `.env.production`. That includes `RESEND_API_KEY` for email and the VAPID keys for browser push; add VAPID keys to an existing env file with `node scripts/vapid-keys.mjs <file>`. The API also runs the background workers there: push and email delivery, and the daily reminder sweep.
 
-The browser only talks to `freemathcamp.app`. Next.js forwards `/api/*` to the API, signed with `PROXY_SECRET` and carrying the visitor’s IP. The API trusts that IP when the signature matches, so rate limits apply per learner. `PROXY_SECRET` must be the same on Vercel and the VPS.
+The browser only talks to `freemathcamp.app`. Next.js forwards `/api/*` to the API, signed with `PROXY_SECRET` and carrying the visitor’s IP. The API trusts that IP when the signature matches, so rate limits apply per learner. `PROXY_SECRET` must be the same for the web app (on Vercel, and in the VPS's `.env` for the container) and the API.
 
 DNS for `freemathcamp.app` is on Cloudflare, with every record set to DNS-only: `api` points at the VPS, and the apex and `www` point at Vercel.
 
