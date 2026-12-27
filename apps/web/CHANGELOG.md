@@ -1,5 +1,13 @@
 # @fmc/web
 
+## 0.8.2
+
+### Patch Changes
+
+- [#64](https://github.com/adamrichardturner/freemathcamp/pull/64) [`cc9cbfe`](https://github.com/adamrichardturner/freemathcamp/commit/cc9cbfea41dc843b7055dbb191275697d0443692) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - Deploy the API and the web app to the new production server from one workflow, and update the test runner to a patched version.
+- Updated dependencies [[`cc9cbfe`](https://github.com/adamrichardturner/freemathcamp/commit/cc9cbfea41dc843b7055dbb191275697d0443692)]:
+  - @fmc/curriculum@0.4.1
+
 ## 0.8.1
 
 ### Patch Changes

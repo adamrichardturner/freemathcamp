@@ -1,5 +1,12 @@
 # @fmc/mobile
 
+## 1.6.3
+
+### Patch Changes
+
+- Updated dependencies [[`cc9cbfe`](https://github.com/adamrichardturner/freemathcamp/commit/cc9cbfea41dc843b7055dbb191275697d0443692)]:
+  - @fmc/curriculum@0.4.1
+
 ## 1.6.2
 
 ### Patch Changes
