@@ -1,0 +1,123 @@
+name: Deploy
+
+# On a push to main that touches the API, the web app or the curriculum: run
+# the checks, build both images and ship them to the production server in one
+# upload. The server keeps its own compose file and secrets; a deploy can only
+# replace these two images and restart the stack, and the server rolls back by
+# itself if the new containers do not become healthy.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/api/**"
+      - "apps/web/**"
+      - "packages/curriculum/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  api:
+    name: API checks
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fmc
+          POSTGRES_PASSWORD: fmc
+          POSTGRES_DB: freemathcamp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fmc -d freemathcamp"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://fmc:fmc@127.0.0.1:5432/freemathcamp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @fmc/api... --filter @fmc/curriculum
+      - run: pnpm --filter @fmc/api typecheck
+      - run: pnpm --filter @fmc/api migrate
+      - run: pnpm --filter @fmc/curriculum test
+      - run: pnpm --filter @fmc/api test
+
+  web:
+    name: Web checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @fmc/web... --filter @fmc/curriculum
+      - run: pnpm --filter @fmc/web typecheck
+      - run: pnpm --filter @fmc/web lint
+
+  deploy:
+    name: Build and deploy
+    needs: [api, web]
+    # A manual run can start from any branch; only main may reach the server.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build images
+        run: |
+          set -euo pipefail
+          docker build --pull -f apps/api/Dockerfile --target prod -t freemathcamp-api:latest .
+          docker build --pull -f apps/web/Dockerfile \
+            --build-arg DEPLOYMENT_ID="$GITHUB_SHA" -t freemathcamp-web:latest .
+
+      - name: Check the web image serves pages
+        run: |
+          set -euo pipefail
+          docker run -d --name web --read-only --tmpfs /tmp --cap-drop ALL \
+            -e API_URL=http://127.0.0.1:9 -p 127.0.0.1:3000:3000 freemathcamp-web:latest
+          for path in /robots.txt / /login /courses/foundations/place-value /og.png; do
+            curl -fsS --retry 10 --retry-delay 2 --retry-all-errors -o /dev/null \
+              -w "$path %{http_code}\n" "http://127.0.0.1:3000$path"
+          done
+          docker rm -f web
+
+      - name: Ship images to the server and restart
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          docker save freemathcamp-api:latest freemathcamp-web:latest | zstd -T0 -3 | ssh -p 2222 \
+            -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o ServerAliveInterval=15 \
+            "deploy@$DEPLOY_HOST" "${GITHUB_SHA::12}"

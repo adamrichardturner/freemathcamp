@@ -157,36 +157,17 @@ In production that is `https://freemathcamp.app/api/auth/google/callback`. Set `
 
 ## Deployment
 
-Pushes to `main` deploy the two halves separately.
+A push to `main` that touches `apps/api`, `apps/web`, `packages/curriculum` or the lockfile runs [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 
-**Web, on Vercel.** The Vercel project `freemathcamp` uses `apps/web` as its root and serves [freemathcamp.app](https://freemathcamp.app). `www` redirects to the apex. `deploy/vercel-ignore.sh` skips a build unless `apps/web`, `packages/curriculum` or the lockfile changed.
+1. API checks (typecheck, migrations and tests against Postgres) and web checks (typecheck, lint).
+2. Build the API and web images, and check that the web image serves pages read-only as a non-root user.
+3. Send both images to the server over SSH with a key that can run one deploy command and nothing else (no registry). The server loads them, restarts the stack, waits for the health checks, and rolls back by itself if they fail.
 
-Set `API_URL=https://api.freemathcamp.app` and `PROXY_SECRET`.
+The server keeps its own Compose file and environment; nothing in this repository can change them. Postgres is on a private network there and publishes no port. The API container applies pending migrations and then starts.
 
-**Web, on the VPS as well.** The site is moving off Vercel. Until DNS for the apex and `www` points at the VPS, Vercel still serves visitors and the container below runs beside it. `.github/workflows/deploy-web.yml` runs when a push touches `apps/web`, `packages/curriculum`, the lockfile, `docker-compose.prod.yml` or `deploy/vps-web.sh`.
+The browser only talks to `freemathcamp.app`. Next.js forwards `/api/*` to the API, signed with `PROXY_SECRET` and carrying the visitor’s IP. The mobile app talks to `api.freemathcamp.app`.
 
-1. Typecheck, lint and run the curriculum tests.
-2. Build the image from `apps/web/Dockerfile` on an arm64 runner (the VPS is arm64 and has too little memory to spare for a Next.js build), start it and request a few pages.
-3. Send the image to the VPS over SSH (`docker save` into `docker load`; no registry), update `/var/www/freemathcamp` to `origin/main`, and run `deploy/vps-web.sh <commit>`.
-4. The script points `freemathcamp-web:latest` at that image and swaps the `web` container once the new one is healthy. It listens on `127.0.0.1:4005` and reaches the API over the private Docker network (`API_URL=http://api:4100`), with `PROXY_SECRET` from the server's `.env`.
-
-The three newest images stay on the server. To go back to one, run `sh deploy/vps-web.sh <commit>` in `/var/www/freemathcamp` (`docker images freemathcamp-web` lists them).
-
-The container has a read-only filesystem, no Linux capabilities, and memory, CPU and process limits. A self-hosted Next.js server has no platform firewall in front of it, so keep `next` on a patched release.
-
-Nginx terminates TLS for `freemathcamp.app` and `www`, proxies to the container and caches optimised images (the container cannot, with nowhere to write). See `deploy/nginx/freemathcamp.app`, which also says how to issue the certificate before DNS moves.
-
-**API and Postgres, on the VPS.** `.github/workflows/deploy-api.yml` runs when a push touches `apps/api`, `packages/curriculum`, the lockfile, `docker-compose.prod.yml` or `deploy/vps.sh`.
-
-1. Typecheck, migrate and run the tests against a Postgres service container.
-2. SSH to the VPS (secret `VPS_SSH_KEY`, host key pinned), update `/var/www/freemathcamp` to `origin/main`, and run `deploy/vps.sh`.
-3. The script builds the image, starts Postgres, runs migrations, and swaps the API container once it is healthy. The API listens on `127.0.0.1:4003`. Postgres is not published.
-
-Nginx terminates TLS for `api.freemathcamp.app` (certbot) and proxies to the API. See `deploy/nginx/api.freemathcamp.app`. Server secrets live in `/var/www/freemathcamp/.env`, taken from `.env.production`. That includes `RESEND_API_KEY` for email and the VAPID keys for browser push; add VAPID keys to an existing env file with `node scripts/vapid-keys.mjs <file>`. The API also runs the background workers there: push and email delivery, and the daily reminder sweep.
-
-The browser only talks to `freemathcamp.app`. Next.js forwards `/api/*` to the API, signed with `PROXY_SECRET` and carrying the visitor’s IP. The API trusts that IP when the signature matches, so rate limits apply per learner. `PROXY_SECRET` must be the same for the web app (on Vercel, and in the VPS's `.env` for the container) and the API.
-
-DNS for `freemathcamp.app` is on Cloudflare, with every record set to DNS-only: `api` points at the VPS, and the apex and `www` point at Vercel.
+DNS for `freemathcamp.app` is on Cloudflare. The apex, `www` (which redirects to the apex) and `api` are proxied through Cloudflare to the server over an outbound tunnel, so the server has no web port open.
 
 ## Versions and changelogs
 
