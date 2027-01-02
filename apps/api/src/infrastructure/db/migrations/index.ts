@@ -16,6 +16,7 @@ import * as m0015 from "./0015_notification_preferences";
 import * as m0016 from "./0016_crash_reports";
 import * as m0017 from "./0017_push_broadcasts";
 import * as m0018 from "./0018_email_broadcasts";
+import * as m0019 from "./0019_opt_in_defaults";
 
 /** Static registry so migrations survive bundling. Append new ones in order. */
 export const migrations: Record<string, Migration> = {
@@ -36,4 +37,5 @@ export const migrations: Record<string, Migration> = {
   "0016_crash_reports": m0016,
   "0017_push_broadcasts": m0017,
   "0018_email_broadcasts": m0018,
+  "0019_opt_in_defaults": m0019,
 };
