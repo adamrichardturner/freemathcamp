@@ -171,11 +171,11 @@ export default function PrivacyPage() {
           We use the account, the session’s IP address and user agent, and short-lived host logs to keep the service up, protect accounts, tell you about a new sign-in, and stop misuse. The basis is legitimate interests, Article 6(1)(f). The interest is a free course that stays available, and an account that stays yours. You can object. We will stop unless we have a compelling reason to continue, such as investigating abuse of the service.
         </p>
         <LegalSubhead>Leagues</LegalSubhead>
-        <p>We use your username, your points and your tier to run the weekly tables. The basis is legitimate interests: a little friendly competition that helps people keep practising. Leaving leagues is how you object, and it changes nothing else in the course.</p>
+        <p>We use your username, your points and your tier to run the weekly tables. The basis is legitimate interests: a little friendly competition that helps people keep practising. Taking part is your choice. Leaving leagues is how you object, and it changes nothing else in the course.</p>
         <LegalSubhead>Improving and fixing the course</LegalSubhead>
         <p>We use the time spent on the course, totals of how lessons are going, where and how an account was created, and app crash reports to see what is working, fix faults, and decide what to build next. The basis is legitimate interests: a course that works and gets better. You can object by emailing us.</p>
         <LegalSubhead>Reminders, summaries and news</LegalSubhead>
-        <p>We use your email address and your practice record to send the optional emails described in the next sections. The basis under the UK GDPR is legitimate interests: helping you keep up a course you joined. You can object at any time by turning optional emails off or using the unsubscribe link, and we will stop. We do not weigh that up against our own interests. Push notifications rest on consent, Article 6(1)(a), which you give on each device and can withdraw there.</p>
+        <p>We use your email address and your practice record to send the optional emails described in the next sections. The basis is consent, Article 6(1)(a): these emails are off until you turn them on, and you can withdraw at any time by turning them off or using the unsubscribe link. Accounts opened before this changed in January 2027 had them on unless they were turned off. For those the basis is legitimate interests, helping you keep up a course you joined, and we stop as soon as you object in the same way. Push notifications also rest on consent, which you give on each device and can withdraw there.</p>
         <LegalSubhead>Helping you</LegalSubhead>
         <p>
           {AUTHOR.name} is the only person with access to the admin panel. It shows account details, sign-in devices and IP addresses, practice and time totals, and crash reports. It is used to answer a request for help, keep the service safe, and understand how the course is used. The basis is the contract when you have asked for help, and legitimate interests otherwise.
@@ -193,7 +193,7 @@ export default function PrivacyPage() {
 
       <LegalSection id="leagues" title="Leagues and your username">
         <p>
-          Leagues are weekly tables of up to 30 learners. They are switched on for new accounts. You join a table when you solve your first problem of the week, or as soon as you turn leagues on. You can turn them off in the introduction, on the leagues page, or in Settings.
+          Leagues are weekly tables of up to 30 learners. They are off for new accounts until you choose to join. Once you have, you are placed in a table straight away, and in later weeks when you solve your first problem. Accounts opened before this changed in January 2027 were in leagues unless they left, and keep the setting they had. You can join or leave in the introduction, on the leagues page, or in Settings.
         </p>
         <p>
           The other learners in your table see your username, your points for the week (XP) and your place. They do not see your name, email, picture, answers, or which lessons you are working on. There is no messaging, and no public profile page.
@@ -210,7 +210,7 @@ export default function PrivacyPage() {
         </p>
         <LegalSubhead>About practice</LegalSubhead>
         <p>
-          Progress notices, such as finishing a lesson, appear in the course and, if you have allowed it, as a push notification. Most are never emailed. Course milestones and weekly league results can be emailed if you ask for that in Settings. A few reminders can be emailed when optional emails are on: a note if you have not started, a note if you have been away, and a weekly summary. Optional emails are on for new accounts until you turn them off. Each one includes an unsubscribe link, and mail apps can unsubscribe in one click. Turning them off does not close the account and does not stop security email.
+          Progress notices, such as finishing a lesson, appear in the course and, if you have allowed it, as a push notification. Most are never emailed. Course milestones and weekly league results can be emailed if you ask for that in Settings. A few reminders can be emailed when optional emails are on: a note if you have not started, a note if you have been away, and a weekly summary. Optional emails are off for new accounts until you turn them on, in the introduction on the website or in Settings. Each one includes an unsubscribe link, and mail apps can unsubscribe in one click. Turning them off does not close the account and does not stop security email.
         </p>
         <LegalSubhead>News from FreeMathCamp</LegalSubhead>
         <p>
@@ -417,7 +417,7 @@ export default function PrivacyPage() {
         <ul className={list}>
           <li>The learning record exists to teach. It is not used to advertise, and it is not sold.</li>
           <li>We do not ask for data the course does not need. We do not ask for your age or your school.</li>
-          <li>Other learners can see only a username, points and a place in a weekly league. There is no messaging and no public profile page, and leagues can be turned off in one step.</li>
+          <li>Other learners can see only a username, points and a place in a weekly league. There is no messaging and no public profile page, and a new account is not in a league until its owner joins.</li>
           <li>We do not collect precise location. A timezone is used so a reminder can land in the daytime.</li>
           <li>Your answers and progress are never shown to other learners. Reminder emails can be refused without losing the lessons.</li>
           <li>We do not use nudge patterns to extract extra data. Difficulty and reviews move because of how the practice went.</li>

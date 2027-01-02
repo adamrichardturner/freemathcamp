@@ -179,7 +179,9 @@ describe.skipIf(!enabled)("notifications", () => {
 
   it("respects notification preferences and one-click email unsubscribe", async () => {
     const prefs = await send("patch", "/api/me/preferences", { notifyProgress: false, timezone: "Europe/Paris" });
-    expect(prefs.body.user).toMatchObject({ timezone: "Europe/Paris", notifications: { progress: false, reminders: true, emailReminders: true } });
+    expect(prefs.body.user).toMatchObject({ timezone: "Europe/Paris", notifications: { progress: false, reminders: true, emailReminders: false } });
+    // Optional emails are off until the learner asks for them.
+    expect((await send("patch", "/api/me/preferences", { notifyEmailReminders: true })).body.user.notifications.emailReminders).toBe(true);
     expect((await send("patch", "/api/me/preferences", { timezone: "Mars/Olympus" })).status).toBe(400);
 
     // Granular choices: only what's sent changes, and each patch builds on the last.

@@ -110,7 +110,7 @@ export default function TermsPage() {
 
       <LegalSection id="leagues" title="Usernames and leagues">
         <p>
-          Every account has a username. Leagues are optional weekly tables that rank up to 30 learners by the points (XP) they earn from practice. They are switched on for new accounts, and you can leave at any time. Other learners in your table see your username, your points and your place.
+          Every account has a username. Leagues are optional weekly tables that rank up to 30 learners by the points (XP) they earn from practice. New accounts are not in them until you join, and you can leave at any time. Other learners in your table see your username, your points and your place.
         </p>
         <p>Choose a username you are happy for strangers to see. It must not be offensive, threatening or sexual, pretend to be someone else, advertise anything, or include a person’s full name, contact details or other private information.</p>
         <p>

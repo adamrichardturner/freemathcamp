@@ -249,7 +249,7 @@ describe.skipIf(!enabled)("admin API", () => {
       return (native ? req.set("x-fmc-client", "ios") : req.set("Origin", ORIGIN)).send({ email, password: PASSWORD });
     };
 
-    // One learner on the web alone, one also on an older app, one on the newest app who turned optional emails off, and one who never confirmed their address.
+    // One learner on the web alone, one also on an older app, one on the newest app who never turned optional emails on, and one who never confirmed their address.
     const onWeb = await signUp(true, own);
     const older = await signUp(true, own);
     const quiet = await signUp(true, own);
@@ -258,7 +258,7 @@ describe.skipIf(!enabled)("admin API", () => {
     expect((await signIn(onWeb.email, CHROME)).status).toBe(200);
     expect((await signIn(older.email, appAgent("1.5.1"), true)).status).toBe(200);
     expect((await signIn(quiet.email, appAgent("1.6.0"), true)).status).toBe(200);
-    expect((await quiet.agent.patch("/api/me/preferences").set("Origin", ORIGIN).send({ notifyEmailReminders: false })).status).toBe(200);
+    for (const l of [onWeb, older]) expect((await l.agent.patch("/api/me/preferences").set("Origin", ORIGIN).send({ notifyEmailReminders: true })).status).toBe(200);
 
     // Counted among these four, so other tests' accounts don't change the numbers. An unconfirmed address is never written to.
     const userIds = [onWeb.id, older.id, quiet.id, unconfirmed.id];
@@ -421,7 +421,7 @@ describe.skipIf(!enabled)("admin API", () => {
     expect((await asAdmin("get", "/api/admin/users?platform=android")).status).toBe(400);
 
     const detail = (await asAdmin("get", `/api/admin/users/${id}/foundations`)).body;
-    expect(detail.user).toMatchObject({ signupUserAgent: agentString, notifications: { reminders: true, emailReminders: true }, league: { tier: "Bronze" }, providers: [] });
+    expect(detail.user).toMatchObject({ signupUserAgent: agentString, notifications: { reminders: true, emailReminders: false }, league: { tier: "Bronze" }, providers: [] });
     expect(detail.devices).toMatchObject([
       { platform: "web", kind: "desktop", browser: "Chrome 131", os: "macOS", label: "Chrome 131 on macOS" },
       { platform: "ios", kind: "phone", model: "iPhone 16 Pro", os: "iOS 18.1", appVersion: "1.0.1" },
