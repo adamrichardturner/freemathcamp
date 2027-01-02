@@ -16,9 +16,11 @@ const SECTIONS = [
   { id: "account", title: "Your account" },
   { id: "course", title: "Using the course" },
   { id: "answers", title: "Your answers" },
+  { id: "leagues", title: "Usernames and leagues" },
   { id: "material", title: "Our material" },
   { id: "use", title: "Acceptable use" },
-  { id: "google", title: "Google" },
+  { id: "google", title: "Google and Apple" },
+  { id: "app", title: "The iPhone and iPad app" },
   { id: "privacy", title: "Privacy" },
   { id: "availability", title: "Availability and changes" },
   { id: "nature", title: "What the course is" },
@@ -34,12 +36,12 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of service"
-      updated="1 November 2026"
+      updated="2 January 2027"
       sections={SECTIONS}
       lede={
         <>
           <p>
-            These terms are the agreement between you and <span className="text-foreground">{AUTHOR.name}</span> for the course at <LegalLink href={SITE.url}>freemathcamp.app</LegalLink>. The course is free. Creating an account means you agree to these terms and have read the <LegalLink href="/privacy">Privacy policy</LegalLink>.
+            These terms are the agreement between you and <span className="text-foreground">{AUTHOR.name}</span> for the course at <LegalLink href={SITE.url}>freemathcamp.app</LegalLink> and in the FreeMathCamp app for iPhone and iPad. The course is free. Creating an account means you agree to these terms and have read the <LegalLink href="/privacy">Privacy policy</LegalLink>.
           </p>
         </>
       }
@@ -78,10 +80,10 @@ export default function TermsPage() {
 
       <LegalSection id="account" title="Your account">
         <p>
-          You can register with email and a password, or with Google when that option is shown. A verified email from Google signs into the account that already uses that address. An unverified address is not linked. A password has to be at least 10 characters and no more than 128. Keep it to yourself. Tell us if you think someone else is using the account.
+          You can register with email and a password, with Google when that option is shown, or with Apple in the app. A verified email from Google or Apple signs into the account that already uses that address. An unverified address is not linked. A password has to be at least 10 characters and no more than 128. Keep it to yourself. Tell us if you think someone else is using the account.
         </p>
         <p>
-          Practice and the saved plan need a confirmed email. You can change your name, password, daily goal, learning mode, and notification choices in Settings. To change the email address on the account, email us. You can download a copy of your data there, reset course progress, and delete the account. Deletion removes the account, the sessions, the linked Google identity, the learning record, and the notices, as the <LegalLink href="/privacy">Privacy policy</LegalLink> describes.
+          Practice and the saved plan need a confirmed email. You can change your name, username, password, daily goal, learning mode, and notification choices in Settings. To change the email address on the account, email us. You can download a copy of your data there, reset course progress, and delete the account. Deletion removes the account, the sessions, the linked Google or Apple identity, the learning record, your league results, and the notices, as the <LegalLink href="/privacy">Privacy policy</LegalLink> describes.
         </p>
         <p>
           We can suspend or close an account that breaks these terms, that is being used to attack the service, or that the law requires us to close. Where we can do so safely, we will tell you the reason first and let you ask for a copy of your data. We will act first where waiting would leave the service, or another person, at risk. Closing an account for misuse does not by itself delete a copy you already downloaded.
@@ -95,7 +97,7 @@ export default function TermsPage() {
         <p>
           A session is marked from your answers. Mastery, struggle, review dates, and the daily plan are a learning record for you. They are not a qualification, a certificate, a grade, or a reference we give to a school or an employer. Do not present them as one.
         </p>
-        <p>The course is built to be used in a browser. A phone can open it. The layout is most comfortable on a larger screen.</p>
+        <p>You can use the course in a web browser on a computer, tablet or phone, or in the iPhone and iPad app. One account works in all of them. You need an internet connection, and any charge for it is between you and your provider.</p>
       </LegalSection>
 
       <LegalSection id="answers" title="Your answers">
@@ -104,6 +106,17 @@ export default function TermsPage() {
         </p>
         <p>We do not publish your answers, sell them, or offer them as training data.</p>
         <p>You agree that what you submit is yours to submit, and that it does not include another person’s personal data, a secret, or anything you are not allowed to store with us. Answers are maths. They are not a place to store a password or someone else’s information.</p>
+      </LegalSection>
+
+      <LegalSection id="leagues" title="Usernames and leagues">
+        <p>
+          Every account has a username. Leagues are optional weekly tables that rank up to 30 learners by the points (XP) they earn from practice. They are switched on for new accounts, and you can leave at any time. Other learners in your table see your username, your points and your place.
+        </p>
+        <p>Choose a username you are happy for strangers to see. It must not be offensive, threatening or sexual, pretend to be someone else, advertise anything, or include a person’s full name, contact details or other private information.</p>
+        <p>
+          If you see a username that breaks these rules, email <LegalLink href={`mailto:${AUTHOR.email}`}>{AUTHOR.email}</LegalLink> and we will look at it. We can ask you to change a username, or close the account if you do not. You can use the same address if you think we got that wrong.
+        </p>
+        <p>Earn points by doing the practice yourself. Do not use a script, or more than one account, to climb a table. Points, tiers and places have no cash value, and they are not prizes.</p>
       </LegalSection>
 
       <LegalSection id="material" title="Our material">
@@ -142,10 +155,28 @@ export default function TermsPage() {
         <p>We may remove an answer or end a session that does this. For a mistake that does not put other people at risk, we will tell you and give you a chance to stop, where the law and the safety of the service allow it.</p>
       </LegalSection>
 
-      <LegalSection id="google" title="Google">
+      <LegalSection id="google" title="Google and Apple">
         <p>
-          The Google button is optional. Google provides its own service under its own terms, and Google is responsible for that service. An outage or a decision on Google’s side is Google’s. You can use email and a password instead. If the account started with Google, you can add a password later from Settings.
+          The Google and Apple buttons are optional. Each company provides its own sign-in under its own terms, and is responsible for that service. An outage or a decision on their side is theirs. You can use email and a password instead. If the account started with Google or Apple, you can add a password later from Settings.
         </p>
+      </LegalSection>
+
+      <LegalSection id="app" title="The iPhone and iPad app">
+        <p>
+          The app is free on Apple’s App Store, with no in-app purchases. We give you a personal, non-exclusive, non-transferable licence to use it on any Apple device you own or control, as the App Store’s Usage Rules allow, including through Family Sharing. New versions may be needed to keep using it.
+        </p>
+        <p>Because the app comes through the App Store, Apple asks for these points to be clear:</p>
+        <ul className={list}>
+          <li>These terms are between you and {AUTHOR.name}, not Apple. We, not Apple, are responsible for the app and what is in it.</li>
+          <li>We are responsible for any maintenance and support. Apple has no duty to provide either.</li>
+          <li>If the app does not meet a warranty that applies to it, you can tell Apple, and Apple will refund the price paid, which is zero. To the extent the law allows, Apple has no other warranty obligation for the app.</li>
+          <li>We, not Apple, deal with any claim about the app, including product liability, a failure to meet a legal requirement, and consumer protection or privacy claims.</li>
+          <li>We, not Apple, deal with any claim that the app infringes someone’s intellectual property.</li>
+          <li>You confirm that you are not in a country under a United States government embargo or designated by it as supporting terrorism, and that you are not on a United States government list of prohibited or restricted parties.</li>
+          <li>Follow any other agreement that applies while you use the app, such as the one with your mobile network.</li>
+          <li>Apple and its subsidiaries are third-party beneficiaries of these terms as they apply to the app, and can enforce them against you.</li>
+        </ul>
+        <p>None of this reduces your rights against us as a consumer.</p>
       </LegalSection>
 
       <LegalSection id="privacy" title="Privacy">
@@ -153,7 +184,7 @@ export default function TermsPage() {
           The <LegalLink href="/privacy">Privacy policy</LegalLink> explains the personal data we use. It is the notice for the UK GDPR, the Data Protection Act 2018, and the EU GDPR, and it states the US, Canadian, Australian, Brazilian, and Swiss rights we honour. These terms do not reduce the rights in that policy. The hosts that store the site and the database do so as our processors, on the data processing terms the policy describes.
         </p>
         <p>
-          Reminder emails can be stopped from the unsubscribe link in the message. Security email about the account continues while the account exists. Push notifications are sent only if you allow them on the device.
+          Reminder emails and news can be stopped in Settings or from the unsubscribe link in the message. Security email about the account continues while the account exists. Push notifications are sent only if you allow them on the device.
         </p>
       </LegalSection>
 
@@ -198,7 +229,7 @@ export default function TermsPage() {
           If you live in the United Kingdom or the EEA and a statutory cooling-off right applies to this free service, you can cancel within 14 days of creating the account by deleting it or writing to us. There is nothing to return and nothing to refund. We do not ask you to give up that right as a condition of opening the account. If you ask us to start providing the course during those 14 days, which is what creating an account and practising does, cancellation still closes the account. It does not create a fee.
         </p>
         <p>
-          We are not signed up to an alternative dispute resolution scheme, and we are not obliged to use one. You can still email us. You can also complain to a consumer authority, or to a data-protection authority, where you have that right. In the UK the data-protection authority is the Information Commissioner’s Office, and consumer advice is available from Citizens Advice.
+          We are not signed up to an alternative dispute resolution scheme, and we are not obliged to use one. You can still email us. You can also complain to a consumer authority, or to a data-protection authority, where you have that right. In the UK the data-protection authority is the Information Commission (the ICO), and consumer advice is available from Citizens Advice.
         </p>
       </LegalSection>
 
