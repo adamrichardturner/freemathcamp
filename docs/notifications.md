@@ -36,7 +36,9 @@ also goes to push and to email.
 Above the topics sit three wider switches, which keep the choices beneath them:
 `notifyProgress` and `notifyReminders` turn a whole group off, and
 `notifyEmailReminders` turns off every optional email (it's also what the
-unsubscribe link in an email sets). Account and security notices ignore all of
+unsubscribe link in an email sets), and is off for a new account until the
+learner turns it on, so the email defaults above apply from then (migration
+`0019`; older accounts keep what they had). Account and security notices ignore all of
 these. Only the learner's changes are stored (`users.notification_topics`), so
 a new default reaches everyone who hasn't chosen otherwise.
 
