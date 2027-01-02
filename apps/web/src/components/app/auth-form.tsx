@@ -177,6 +177,21 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </fieldset>
       </form>
 
+      {/* On the sign-in page too: continuing with Google there creates an account when there isn't one. */}
+      {(mode === "register" || providers?.google) && (
+        <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
+          {mode === "register" ? "By creating an account" : "If you continue with Google and don't have an account, we'll create one. By doing so"}, you agree to the{" "}
+          <Link href="/terms" className="underline underline-offset-4 hover:text-foreground">
+            Terms
+          </Link>
+          . The{" "}
+          <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">
+            Privacy policy
+          </Link>{" "}
+          explains how we use your data.
+        </p>
+      )}
+
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {mode === "login" ? "New here? " : "Already have an account? "}
         <Link href={`${mode === "login" ? "/register" : "/login"}${next !== "/learn" ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-medium text-primary hover:underline">
