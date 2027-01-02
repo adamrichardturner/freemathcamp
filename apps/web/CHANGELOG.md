@@ -1,5 +1,11 @@
 # @fmc/web
 
+## 0.9.0
+
+### Minor Changes
+
+- [#65](https://github.com/adamrichardturner/freemathcamp/pull/65) [`ca24f2d`](https://github.com/adamrichardturner/freemathcamp/commit/ca24f2d2381448736a2b39807f356def0fd11144) Thanks [@adamrichardturner](https://github.com/adamrichardturner)! - The privacy policy and terms now cover the iPhone and iPad app, leagues and usernames, and where the site is hosted today, with a short plain-English summary and how to make a complaint. The sign-up page links to both.
+
 ## 0.8.2
 
 ### Patch Changes
