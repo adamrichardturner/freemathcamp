@@ -266,13 +266,13 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection id="sharing" title="Who else handles it">
-        <p>We do not sell personal data. We do not share it for cross-context behavioural advertising. The organisations below handle it so the course can run. Cloudflare, Resend and the company that hosts our server are processors. Google and Apple are separate controllers for their own sign-in, and a push service delivers a message you allowed. The list also names the other learners who can see a league table.</p>
+        <p>We do not sell personal data. We do not share it for cross-context behavioural advertising. The organisations below handle it so the course can run. Hetzner, Cloudflare and Resend are processors. Google and Apple are separate controllers for their own sign-in, and a push service delivers a message you allowed. The list also names the other learners who can see a league table.</p>
         <ul className={list}>
           <li>
             <span className="text-foreground">Cloudflare</span> carries traffic between you and our server, and protects it from attacks. Requests and replies pass through its network, including what you send while signed in. Its notice is <LegalLink href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</LegalLink>.
           </li>
           <li>
-            <span className="text-foreground">The server we operate</span> runs the website, the API and the Postgres database. It stores the account and the learning record. The company that provides the machine hosts it on our behalf. Ask us and we will tell you who that is.
+            <span className="text-foreground">Hetzner</span> provides the server, in its data centre in Helsinki, Finland. We run the website, the API and the Postgres database on it, so it holds the account and the learning record. Its notice is <LegalLink href="https://www.hetzner.com/legal/privacy-policy/">Hetzner’s privacy policy</LegalLink>.
           </li>
           <li>
             <span className="text-foreground">Resend</span> sends the email described above. It receives the address, the message, and the headers needed to deliver it, including an unsubscribe header on reminder emails and news. Its notice is <LegalLink href="https://resend.com/legal/privacy-policy">Resend’s privacy policy</LegalLink>.
@@ -300,11 +300,12 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection id="transfers" title="Where the data is">
-        <p>You may be in a different country from the servers. Cloudflare handles traffic in data centres around the world, usually one near you, and is a United States company. Resend processes email from the United States. The website, the API and the database run on a server we operate, which may be outside the United Kingdom and the European Economic Area. A push service delivers from its own network.</p>
+        <p>Your account and learning record are stored in Helsinki, Finland, on the server Hetzner provides. Finland is in the European Economic Area and follows the EU GDPR, and UK law treats it as giving personal data adequate protection, so no extra transfer tool is needed for data going there from the UK.</p>
+        <p>Some data is also handled elsewhere. Cloudflare handles traffic in data centres around the world, usually one near you, and is a United States company. Resend processes email from the United States. A push service delivers from its own network.</p>
         <p>
           When personal data moves from the UK or the EEA to a country without an adequacy decision, we use a transfer tool the law recognises. Cloudflare and Resend state that they are certified under the EU–US Data Privacy Framework and its UK Extension, known as the UK–US data bridge. Their terms also include contract clauses that apply if that certification ends or does not cover a transfer. For the EEA that is the European Commission’s Standard Contractual Clauses. For the UK that is the UK Addendum to the Standard Contractual Clauses. We use hosts whose contracts include those terms. Where a transfer needs supplementary measures, we rely on the ones the contract and the law require, including encryption in transit.
         </p>
-        <p>You can ask which country your account is stored in, and which safeguard applies. We will tell you.</p>
+        <p>You can ask us which safeguard applies to a transfer, and for a copy of it. We will tell you.</p>
       </LegalSection>
 
       <LegalSection id="retention" title="How long we keep it">
